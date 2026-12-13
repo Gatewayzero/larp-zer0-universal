@@ -131,6 +131,58 @@ Xbox Series X|S Binary (.exe + title DLLs)
 > folder — or point `LARP_DATA_DIR` at the old build's `data` folder — to take them to
 > another build. Only `cache\` is safe to delete; `data\` is your progress.
 
+### Installation (step by step)
+
+1. **Unpack** the release ZIP anywhere (`larp-zer0-universal-0.1\`). No installer, nothing is written to the system.
+2. **Point it at your own copy of the title.** Either set `LARP_GAME_DIR` to the folder that holds the title's `.exe`, or pass the `.exe` path on the command line. Game files are **not** included in this package.
+3. **Start it** — `bin\larp-launcher.exe` (GUI, sets the graphics options and starts the layer) or `bin\larp.exe run "<title-dir>\<title>.exe" --execute` (command line).
+4. **Let the first start finish.** It translates shaders and builds the pipeline cache; that takes noticeably longer than later starts and writes into the cache directory. Check the game was recognised first with `bin\larp.exe run "<title>.exe"` (no `--execute` = dry run, stops after binding).
+5. **Update later** by replacing `bin\larp.exe` (and the launcher) and keeping `data\` — saves and settings survive; a new build may invalidate the cache, which is rebuilt.
+
+Three directories matter, each with an environment variable and a default:
+
+| Directory | Variable | Default | Holds | Safe to delete? |
+|---|---|---|---|---|
+| Game | `LARP_GAME_DIR` | – (set it, or pass the `.exe`) | the title's own files | no |
+| Cache | `LARP_CACHE_DIR` | `%LOCALAPPDATA%\larp\cache` | translated images, shader/pipeline cache, DirectStorage results | **yes**, rebuilt |
+| Data | `LARP_DATA_DIR` | `%LOCALAPPDATA%\larp\data` | **saves**, `settings.ini`, `crashes.log` | **no — this is your progress** |
+
+`bin\larp.exe paths` prints the directories actually in use.
+
+### Savegames: where they are, and moving them between builds
+
+Saves live **only** here:
+
+```
+%LOCALAPPDATA%\larp\data\<title_id>\saves\        (or %LARP_DATA_DIR%\<title_id>\saves\)
+```
+
+`<title_id>` is a hash of the title's executable, so it is the same for the same game version. Each save is a versioned folder (`v1`, `v2`, …): the layer writes a complete new version and commits it with a directory rename, so a crash leaves either the old or the new version — never a mixture. Older complete versions are pruned only after a readable newer one exists.
+
+**Back up:** copy the whole `<title_id>` folder (not single `v<N>` folders — a version needs its manifest):
+
+```powershell
+Copy-Item -Recurse "$env:LOCALAPPDATA\larp\data\<title_id>" "D:\Backup\larp-<date>"
+```
+
+**Take your saves to this build** (game closed), either way:
+
+```powershell
+# A — reuse the old data folder in place (simplest)
+$env:LARP_DATA_DIR = "C:\path\to\old\build\data"
+
+# B — copy the title's folder across
+Copy-Item -Recurse "C:\path\to\old\build\data\<title_id>" "$env:LOCALAPPDATA\larp\data\<title_id>"
+```
+
+If the old build kept its data beside its own executable (portable layout), that path is `<old build folder>\data`. For another PC, copy the whole `data\` directory (or just `data\<title_id>`) to the same place there.
+
+**Don't:** delete `data\` while troubleshooting (that is your progress — deleting `cache\` is always safe), move single files out of `saves\<container>\v<N>\`, or copy saves while the game is running (an unfinished `.new` folder is discarded on the next start).
+
+**If a save does not show up:** run `bin\larp.exe paths` to see which data directory is really in use (an inherited `LARP_DATA_DIR` is the usual cause), check `data\<title_id>\crashes.log` for a file the layer refused, and open the title's own load menu once so it rescans its container list.
+
+*(The same content, with troubleshooting and NVIDIA notes, is in [`INSTALL.md`](INSTALL.md).)*
+
 ### Option A: GUI Launcher (Recommended for All Users)
 
 `larp-launcher.exe` gives you a clean Xbox-themed desktop dashboard with every F10 graphics option, every engine performance switch, plain-English explanations, and one-click presets — no PowerShell commands required.
