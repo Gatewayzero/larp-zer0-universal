@@ -29,8 +29,8 @@ larp-zer0-universal-0.1/
 No game files, no saves, no `settings.ini` (it is written on the first start), no cache, no logs.
 
 
-**Package** `larp-zer0-universal-0.1.zip` — 178.588.440 bytes,
-sha256 `0da48c97dc9cb50eaae49d3cd2a57fbd8c7ce75fcea02851f11f3b3fbb0a8d1c`.
+**Package** `larp-zer0-universal-0.1.zip` — 178.589.838 bytes,
+sha256 `074fb9532860af4a19a8f033c25c1f8f88813be220f0b1cf1d07a7c39c11ac65`.
 
 ## Fixed (ported from VODKA)
 
