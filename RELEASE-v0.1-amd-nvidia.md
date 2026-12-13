@@ -1,11 +1,11 @@
-# AMD/NVIDIA test build V0.1 — `larp.exe`
+# AMD/NVIDIA test build V0.1.1 — `larp.exe`
 
 First test build after the VODKA 0.7.0 / 0.6.3 comparison (20 subagents, ~500 files compared
 line by line, ~4,900 hunks). **Nothing here is measured on a NVIDIA card** — the machine this was
 built on has an RX 7900 XT only. The NVIDIA paths are compiled and unit-tested, not run.
 
-`larp.exe` — 14,863,872 bytes
-sha256 `3df3c56d1d688b9d62c101dc4a97a4bcc5cf4764c4f2863bc479b692cf3bded8`
+`larp.exe` — 14,863,872 bytes (V0.1.1)
+sha256 `4c9564a64b012a9e063705eb26ce98691b4124a7325eed3eeb2f814c8025ef0a`
 built 2026-12-13, Rust 1.98.1, `x86_64-pc-windows-msvc`, `--release`
 
 ## Package
@@ -34,8 +34,23 @@ larp-zer0-universal-0.1/
 No game files, no saves, no `settings.ini` (it is written on the first start), no cache, no logs.
 
 
-**Package** `larp-zer0-universal-0.1.zip` — 178.919.371 bytes,
-sha256 `55adfcf5df6ba9ce8bdf856fd271d87bc1a7ebaeec1993097d6f861c9c5f0a46`.
+**Package** `larp-zer0-universal-0.1.zip` — 178.919.922 bytes,
+sha256 `951885db171cdbbe4692a39c0dc49d461ec2952d2c885148c56dc8ca22eb055b`.
+
+
+## Fixed in V0.1.1
+
+* **Frame generation could not be turned off.** With Intel's XeSS presenter generating, the
+  per-frame call enabled generation whenever the frame's inputs were tagged — a change of the
+  frame generation row (or `frame_generation = off`) reached the layer but never reached Intel's
+  swap chain. It now follows what is asked for (`crates/larp-gpu/src/xefg.rs`, `set_enabled(api, r, on())`).
+* **XeSS frame generation never started from this package.** `xefg` loads `libxess_fg.dll` from
+  `LARP_XESS_PATH` and refuses without it ("LARP_XESS_PATH unset"), after which frame generation
+  falls back to FSR. `start.cmd` / `start-gui.cmd` now set it to `bin\xess`.
+* `SETUP.md` states which upscalers and generators this build has (there is **no XeSS upscaler**,
+  only an XeSS frame generator), that the frame generator choice counts at the next start, and
+  that `LARP_UPSCALER` / `LARP_FRAME_GENERATION` / `LARP_FRAME_GENERATOR` in the environment win
+  over `settings.ini` — the old `start.ps1` of the larp-Zer0-AMD package sets them.
 
 ## Fixed (ported from VODKA)
 
