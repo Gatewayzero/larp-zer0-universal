@@ -147,7 +147,7 @@ Three directories matter, each with an environment variable and a default:
 | Cache | `LARP_CACHE_DIR` | `%LOCALAPPDATA%\larp\cache` | translated images, shader/pipeline cache, DirectStorage results | **yes**, rebuilt |
 | Data | `LARP_DATA_DIR` | `%LOCALAPPDATA%\larp\data` | **saves**, `settings.ini`, `crashes.log` | **no — this is your progress** |
 
-`bin\larp.exe paths` prints the directories actually in use.
+`bin\larp.exe config` prints the directories actually in use.
 
 ### Savegames: where they are, and moving them between builds
 
@@ -179,7 +179,7 @@ If the old build kept its data beside its own executable (portable layout), that
 
 **Don't:** delete `data\` while troubleshooting (that is your progress — deleting `cache\` is always safe), move single files out of `saves\<container>\v<N>\`, or copy saves while the game is running (an unfinished `.new` folder is discarded on the next start).
 
-**If a save does not show up:** run `bin\larp.exe paths` to see which data directory is really in use (an inherited `LARP_DATA_DIR` is the usual cause), check `data\<title_id>\crashes.log` for a file the layer refused, and open the title's own load menu once so it rescans its container list.
+**If a save does not show up:** run `bin\larp.exe config` to see which data directory is really in use (an inherited `LARP_DATA_DIR` is the usual cause), check `data\<title_id>\crashes.log` for a file the layer refused, and open the title's own load menu once so it rescans its container list.
 
 *(The same content, with troubleshooting and NVIDIA notes, is in [`INSTALL.md`](INSTALL.md).)*
 

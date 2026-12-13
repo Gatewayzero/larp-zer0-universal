@@ -95,7 +95,7 @@ Useful additions:
 | `LARP_FRAME_LOG=<file>` | one CSV line per presented frame (frame pacing, see `docs/frame-pacing.md`) |
 | `LARP_FRAME_RATE=30` | present cadence; 30 is the value this build was tuned for |
 | `LARP_EVEN_PACING=1` | no catch-up frame after a late one |
-| `larp.exe paths` | print the directories actually in use |
+| `larp.exe config` | print the directories actually in use |
 
 Without `--execute` the layer binds the title and stops — useful to check that
 your dump is recognised before the first real start.
@@ -181,7 +181,7 @@ the new machine, or point `LARP_DATA_DIR` at the copied folder.
 
 ### 5.5 If a save does not show up
 
-1. Check the folder: `larp.exe paths` prints the data directory actually in use
+1. Check the folder: `larp.exe config` prints the data directory actually in use
    (an inherited `LARP_DATA_DIR` from another tool is the usual cause).
 2. Look for `crashes.log` in `data\<title_id>\` — a parse error there names the
    file the layer refused.
