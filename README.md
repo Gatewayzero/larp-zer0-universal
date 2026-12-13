@@ -1,4 +1,4 @@
-# larp-amd-enhanced
+# larp-zer0-universal
 
 A high-performance **Xbox Series X|S → Windows 11 x64 compatibility and translation layer** built in Rust on top of Direct3D 12, with an AMD RDNA 4–focused shader optimizer, GPU submission pipeline improvements, and 1:1 HLSL shader replacements.
 
@@ -8,7 +8,7 @@ A high-performance **Xbox Series X|S → Windows 11 x64 compatibility and transl
 
 ## 1. About the Project
 
-`larp-amd-enhanced` is an AMD-tuned fork of `larp` (derived from [VIctory](https://github.com/Marvisak/VIctory), `GPL-3.0-or-later`) focused on closing the GPU and CPU overhead gap between console binaries and native Windows 11 Direct3D 12 hardware — without sacrificing visual fidelity.
+`larp-zer0-universal` is an AMD-tuned fork of `larp` (derived from [VIctory](https://github.com/Marvisak/VIctory), `GPL-3.0-or-later`) focused on closing the GPU and CPU overhead gap between console binaries and native Windows 11 Direct3D 12 hardware — without sacrificing visual fidelity. NVIDIA paths (DLSS, DLSS Frame Generation, NIS, the driver's static-sampler order) are kept working, but this build is measured on AMD only.
 
 ### Key Enhancements Over Stock `larp`
 - **DXIL Shader Compiler & Optimizer (`crates/larp-shader`)**
@@ -193,7 +193,7 @@ Append `2>&1 | Tee-Object -FilePath "play.log"` to the final command to record c
 
 ### Built-In Tuning Defaults & Diagnostic Flags
 
-These optimizations are **already enabled by default** in `larp-amd-enhanced` (no need to set them unless troubleshooting or benchmarking):
+These optimizations are **already enabled by default** in `larp-zer0-universal` (no need to set them unless troubleshooting or benchmarking):
 
 | Variable | Default | Purpose / Override |
 |---|---|---|

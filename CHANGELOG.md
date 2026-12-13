@@ -1,6 +1,6 @@
 # Changelog
 
-Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
+Changes of this fork (`larp-zer0-universal`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [0.1-amd-nvidia-test] – 2026-12-13 (test build, AMD + NVIDIA)

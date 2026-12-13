@@ -53,7 +53,7 @@ as written. A Reflex path (equivalently to Anti-Lag 2) is **not** implemented.
 - `cargo check --workspace` → exit 0
 - `cargo build --release -p larp` → exit 0
 - `cargo test --workspace` → 376 passed, 0 failed, exit 0
-- Rebased on `llama-spec/larp-amd-enhanced` `main` (`3a0daf2`)
+- Rebased on the upstream `llama-spec/larp-amd-enhanced` `main` (`3a0daf2`)
 
 ## Not in this build
 
