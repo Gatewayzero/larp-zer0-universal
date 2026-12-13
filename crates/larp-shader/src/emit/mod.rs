@@ -641,6 +641,8 @@ pub fn host_is_amd_now() -> bool {
 pub fn learned_takes(container: &[u8]) -> bool {
     *no_live_quads() == NoLiveQuads::ByHost
         && lower::host_is_amd()
+        // On RDNA 2 every program is taken anyway, so nothing here is a learned one.
+        && !lower::host_is_rdna2()
         && Container::parse(container).is_ok_and(|c| {
             let h = by_hash::hash(&c);
             learned(h) && DEFAULT_NO_LIVE_QUADS.binary_search(&h).is_err()
@@ -686,7 +688,14 @@ impl NoLiveQuads {
     /// Whether the pixel program `hash` is translated with its killed lanes leaving at the kill.
     fn takes(&self, host_amd: bool, hash: u64) -> bool {
         match self {
-            NoLiveQuads::ByHost => host_amd && DEFAULT_NO_LIVE_QUADS.binary_search(&hash).is_ok(),
+            // An RDNA 2 card takes every program: on that driver the live-quad form removed the
+            // device at programs the three-hash default does not name (an RX 6600 kept hanging
+            // until every program was in the fallback form). The script of the AMD package set
+            // `LARP_NO_LIVE_QUADS=all` for those cards; the layer does it itself now, so the
+            // launcher, a plain start and a run without any script all get it.
+            NoLiveQuads::ByHost => {
+                host_amd && (lower::host_is_rdna2() || DEFAULT_NO_LIVE_QUADS.binary_search(&hash).is_ok())
+            }
             NoLiveQuads::None => false,
             NoLiveQuads::All => true,
             NoLiveQuads::Named(named) => named.binary_search(&hash).is_ok(),
@@ -698,6 +707,11 @@ impl NoLiveQuads {
     fn key(&self, host_amd: bool) -> Option<String> {
         match self {
             NoLiveQuads::ByHost => host_amd.then(|| {
+                if lower::host_is_rdna2() {
+                    // Every program, as above: its own key, so an RDNA 2 card does not read the
+                    // cache a card of another generation wrote.
+                    return "all (RDNA 2)".to_owned();
+                }
                 DEFAULT_NO_LIVE_QUADS.iter().map(|h| format!("{h:016x}")).collect::<Vec<_>>().join(",")
             }),
             NoLiveQuads::None => None,

@@ -2112,6 +2112,12 @@ pub(super) fn host_is_amd() -> bool {
     HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Whether the host is an AMD RDNA 2 card ([`set_host_rdna2`], called when the host device is
+/// made, before the first translation).
+pub(super) fn host_is_rdna2() -> bool {
+    HOST_RDNA2.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// `LARP_FAST_ALU=0`: restore software `-0.0` `max_min`, NaN-checked `med3`,
 /// software `bfe`, and zero-guarded `legacy_mul`/unfused `mad` (default: on).
 pub fn fast_alu_enabled() -> bool {

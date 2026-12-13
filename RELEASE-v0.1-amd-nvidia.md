@@ -1,16 +1,16 @@
-# AMD/NVIDIA test build V0.1.3 — `larp.exe`
+# AMD/NVIDIA test build V0.1.4 — `larp.exe`
 
 First test build after the VODKA 0.7.0 / 0.6.3 comparison (20 subagents, ~500 files compared
 line by line, ~4,900 hunks). **Nothing here is measured on a NVIDIA card** — the machine this was
 built on has an RX 7900 XT only. The NVIDIA paths are compiled and unit-tested, not run.
 
 `larp.exe` — 14,861,824 bytes
-sha256 `1eea7ae87a3f78c59acfb14d4321142c700274c5483ecb5f9455f7909fbd1f51`
+sha256 `3ff5f8dc09fe2920cc315531a20db24816ac77c854f6b2c11de6ce31aa69bf39`
 built 2026-12-13, Rust 1.98.1, `x86_64-pc-windows-msvc`, `--release`
 
 ## Package
 
-`larp-zer0-universal-0.1.3.zip` unpacks to one folder and holds everything a run needs:
+`larp-zer0-universal-0.1.4.zip` unpacks to one folder and holds everything a run needs:
 
 ```
 larp-zer0-universal-0.1/
@@ -34,8 +34,31 @@ larp-zer0-universal-0.1/
 No game files, no saves, no `settings.ini` (it is written on the first start), no cache, no logs.
 
 
-**Package** `larp-zer0-universal-0.1.3.zip` — 180.131.454 bytes,
-sha256 `046b0160962a174629af92f4603b355b89b72bb6d30e20f9dfcdd0bb63724616`.
+**Package** `larp-zer0-universal-0.1.4.zip` — 180.130.718 bytes,
+sha256 `b276a9bc3fa6f2d19e4691230f64d274ad5a7241acb18edfd84e7d88da4f16e8`.
+
+
+## RDNA 2 (RX 6000): every pixel program in the kill form, decided by the layer
+
+On RDNA 2 under Windows the driver faults on the "live quads" form of a pixel program
+(`0x887A0006` seconds into the world). The layer's default protects the three programs the
+device-removed reports named; a tester's RX 6600 kept hanging until **every** pixel program
+was in the fallback form, and until now that was reached by `start.ps1` setting
+`LARP_NO_LIVE_QUADS=all` for RX 6000 cards - a script, so a start through the launcher or a
+plain command line did not get it.
+
+The layer decides it itself now: on an RDNA 2 host with `LARP_NO_LIVE_QUADS` unset, every
+pixel program is translated with the killed lanes leaving at the kill
+(`crates/larp-shader/src/emit/mod.rs`, `NoLiveQuads::takes`/`key`). Consequences worth knowing:
+
+* **No script needed.** `start.cmd`, `start-gui.cmd` and a manual `larp.exe run` behave the same.
+* **The log says so:** `shader translation: killed pixels leave at the kill ... programs="all (RDNA 2)"`
+  instead of the three hashes. The text names the reason on RDNA 2 only; other cards are unchanged.
+* **First start is slower on those cards** (every pixel program in the fallback form: the
+  driver compiler took hours for `all` in one measurement, under 5 minutes for the default list).
+  The translation cache keeps the result, keyed separately for RDNA 2.
+* `LARP_NO_LIVE_QUADS=0` still turns it off, `=all`/a hash list still override it, and RDNA 3/4,
+  NVIDIA and Intel never take the fallback form by themselves.
 
 ## What V0.1.2 adds
 
