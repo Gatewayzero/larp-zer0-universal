@@ -53,3 +53,15 @@ and [`INSTALL.md`](INSTALL.md) for the details, backups and troubleshooting.
   `LARP_FRAME_GENERATION`, `LARP_FRAME_GENERATOR` (the old `start.ps1` of the
   larp-Zer0-AMD package set these - if that script is still in the folder and is used, the
   menu changes have no effect).
+
+## Settings that do nothing here, and the gamepad DLL
+
+* A `settings.ini` carried over from the `larp-Zer0-AMD` package contains options this build
+  does not have: `hud_placement`, `hud_scale`, `hdr`, `hdr_paper_white`, `hdr_peak_nits`,
+  `nvapi_cvv`, `fov_*`, `vignette`, `film_grain`, `lens_flares`, `weather_fix`,
+  `decoration_texture_shift`, `object_detail_distance`, `texture_distance_*`,
+  `texture_upgrades_a_frame`, `*_texture_limit`, `texture_level_bias`, `pipeline_cache_dir`,
+  `keep_graphics_pipelines`. Each one is logged as `unknown key ... ignored` and changes
+  nothing. `config\options.ini` in the package is the reference for what this build reads.
+* `bin\SDL3.dll` is what lets the layer see a DualShock 4 / DualSense. Without it the log says
+  `SDL3.dll not loaded ... os error 126` and pads come from XInput only.

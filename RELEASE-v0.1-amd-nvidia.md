@@ -1,4 +1,4 @@
-# AMD/NVIDIA test build V0.1.1 — `larp.exe`
+# AMD/NVIDIA test build V0.1.2 — `larp.exe`
 
 First test build after the VODKA 0.7.0 / 0.6.3 comparison (20 subagents, ~500 files compared
 line by line, ~4,900 hunks). **Nothing here is measured on a NVIDIA card** — the machine this was
@@ -10,7 +10,7 @@ built 2026-12-13, Rust 1.98.1, `x86_64-pc-windows-msvc`, `--release`
 
 ## Package
 
-`larp-zer0-universal-0.1.zip` unpacks to one folder and holds everything a run needs:
+`larp-zer0-universal-0.1.2.zip` unpacks to one folder and holds everything a run needs:
 
 ```
 larp-zer0-universal-0.1/
@@ -34,9 +34,20 @@ larp-zer0-universal-0.1/
 No game files, no saves, no `settings.ini` (it is written on the first start), no cache, no logs.
 
 
-**Package** `larp-zer0-universal-0.1.zip` — 178.919.922 bytes,
-sha256 `951885db171cdbbe4692a39c0dc49d461ec2952d2c885148c56dc8ca22eb055b`.
+**Package** `larp-zer0-universal-0.1.2.zip` — 180.132.640 bytes,
+sha256 `4fbecd5253fda1708835156c1145e7c8b31fc5d6024dd9b20c2439d774cbc412`.
 
+
+
+## What V0.1.2 adds
+
+* **`bin\SDL3.dll` ships in the package.** Without it the layer logs
+  `gameinput: host pads: from XInput, which sees no DualShock 4 or DualSense: SDL3.dll not
+  loaded ... os error 126` and PlayStation pads arrive only as XInput devices.
+* Unchanged binaries from V0.1.1 (same `larp.exe`, same `larp-launcher.exe`) - V0.1.1's frame
+  generation fix and `LARP_XESS_PATH` are in both.
+* `SETUP.md` now lists the `settings.ini` keys this build does not have (they are carried over
+  from the larp-Zer0-AMD package and only produce `unknown key ... ignored`).
 
 ## Fixed in V0.1.1
 
