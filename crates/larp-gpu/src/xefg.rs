@@ -141,10 +141,41 @@ struct Api {
 static API: OnceLock<Result<Api, String>> = OnceLock::new();
 static VERSION: OnceLock<String> = OnceLock::new();
 
-/// The multiplier asked for (`LARP_XESS_FG`: 2 to 4; anything else: off).
+/// The multiplier asked for: the settings menu's choice ([`ask`]), else `LARP_XESS_FG` (2 to 4;
+/// anything else: off). The environment is read once; the menu may change it any time before the
+/// swap chain is made, which is when Intel's presenter takes it.
+static ASKED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+/// The settings menu chose XeSS as the frame generator ([`ask`]), as opposed to merely asking
+/// for no pictures ([`ask_off`]).
+static CHOSEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn asked() -> u32 {
-    static ASKED: OnceLock<u32> = OnceLock::new();
-    *ASKED.get_or_init(|| std::env::var("LARP_XESS_FG").ok().and_then(|v| v.trim().trim_end_matches(['x', 'X']).parse().ok()).filter(|n| (2..=4).contains(n)).unwrap_or(0))
+    let chosen = ASKED.load(std::sync::atomic::Ordering::Relaxed);
+    if chosen != u32::MAX {
+        return chosen;
+    }
+    static ENV: OnceLock<u32> = OnceLock::new();
+    *ENV.get_or_init(|| std::env::var("LARP_XESS_FG").ok().and_then(|v| v.trim().trim_end_matches(['x', 'X']).parse().ok()).filter(|n| (2..=4).contains(n)).unwrap_or(0))
+}
+
+/// Asks for `n` pictures generated to each of the title's (2 to 4; anything else: off), from the
+/// settings menu's frame generator. Intel presents through its own swap chain, made with the
+/// window's, so a change takes effect at the next start.
+pub fn ask(n: u32) {
+    CHOSEN.store(true, std::sync::atomic::Ordering::Relaxed);
+    ASKED.store(if (2..=4).contains(&n) { n } else { 0 }, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The settings menu's frame generator is one of the others again: Intel's presenter stands down.
+pub fn ask_off() {
+    CHOSEN.store(false, std::sync::atomic::Ordering::Relaxed);
+    ASKED.store(0, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The settings menu chose Intel's XeSS as the frame generator (then the generated count is its
+/// own, not `dlssfg`'s).
+pub fn asked_for() -> bool {
+    CHOSEN.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// XeSS frame generation is asked for in this run (the upscaler dispatch then gathers its inputs).
@@ -153,9 +184,17 @@ pub(crate) fn on() -> bool {
 }
 
 /// Intel's swap chain presents in this run (made at the swap chain's creation).
-pub(crate) fn presents() -> bool {
+pub fn presents() -> bool {
     held().is_some()
 }
+
+/// The run has created its swap chain already: Intel's presenter can no longer join it, a choice made
+/// after this point counts at the next launch.
+pub fn chain_made() -> bool {
+    CHAIN_MADE.load(Relaxed)
+}
+
+static CHAIN_MADE: AtomicBool = AtomicBool::new(false);
 
 /// The frames shown to each of the title's while XeSS FG generates now (0: not generating).
 static SHOWN_EACH: AtomicU32 = AtomicU32::new(0);
@@ -338,6 +377,7 @@ pub(crate) fn swap_chain(
     hwnd: HWND,
     desc: &DXGI_SWAP_CHAIN_DESC1,
 ) -> Option<IDXGISwapChain3> {
+    CHAIN_MADE.store(true, Relaxed);
     if !on() {
         return None;
     }

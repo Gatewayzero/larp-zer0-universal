@@ -3,8 +3,10 @@
 //! - `LARP_MFG_UNLOCKER=1` or `LARP_MFG_UNLOCKER_DLL=<path>`: loads MFG Unlocker (`winmm.dll`)
 //!   before the D3D12 device or Streamline initializes, unlocking DLSS Frame Generation / MFG
 //!   on RTX 30-series GPUs.
-//! - Built-in `mods\` loader: loads every `.dll` / `.asi` in `<larp-root>\mods`, `<exe-dir>\mods`,
-//!   and `%LOCALAPPDATA%\larp\mods` (deduplicated by filename). Set `LARP_NO_MODS=1` to disable.
+//! - Built-in `mods\` loader: loads every `.dll` / `.asi` in `<larp-root>\mods` and
+//!   `<exe-dir>\mods` (deduplicated by filename), and with `LARP_MODS_LOCALAPPDATA=1` also
+//!   in `%LOCALAPPDATA%\larp\mods` (outside the install tree, so opt-in). Set `LARP_NO_MODS=1`
+//!   to disable.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -101,7 +103,11 @@ pub fn load_mods() {
             dirs.push(bin_dir.join("mods"));
         }
     }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+        && std::env::var("LARP_MODS_LOCALAPPDATA").is_ok_and(|v| v.trim() == "1")
+    {
+        // Opt-in: this folder is outside the install tree, so anything the
+        // user's session can write to is code this process loads at start.
         dirs.push(local.join("larp").join("mods"));
     }
 

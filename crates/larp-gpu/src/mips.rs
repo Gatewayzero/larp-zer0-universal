@@ -1821,12 +1821,24 @@ impl Store {
 /// with a budget for the card's memory (`target`) or without one (then
 /// nothing is kept unless the limit asks for it).
 /// For `< 11 GiB` targets, uses a conservative `target / 32` clamped to
-/// `128..256 MiB`; `>= 11 GiB` keeps `target / 24` clamped to `128..512 MiB`.
+/// `128..256 MiB`; `11..16 GiB` keeps `target / 24` clamped to
+/// `128..512 MiB`; `>= 16 GiB` (a card with room, 17 GB of budget and more)
+/// `target / 8` clamped to `512 MiB..4 GiB`.
+///
+/// The ceiling is not taken from the card's free room of the moment
+/// (`target - used`): that figure already holds the kept textures, so a
+/// ceiling of `room / 2` closes a loop of gain 1/2 on it (kept up, room
+/// down, kept dropped, room up) and, on a frame where other pools put the
+/// use past the target, drops the whole store to the floor — the emptying
+/// the module comment tells of. The budget's own path in [`Store::trim`]
+/// (`free >= used + reserve - target`, measured on the heaps) stays the
+/// bound that reacts; this constant only bounds the worst case (#889).
 fn kept_limit(target: Option<u64>, cap: Option<u64>) -> u64 {
     match (cap, target) {
         (Some(cap), _) => cap,
         (None, Some(target)) if target < (11 << 30) => (target / 32).clamp(128 << 20, 256 << 20),
-        (None, Some(target)) => (target / 24).clamp(128 << 20, 512 << 20),
+        (None, Some(target)) if target < (16 << 30) => (target / 24).clamp(128 << 20, 512 << 20),
+        (None, Some(target)) => (target / 8).clamp(512 << 20, 4 << 30),
         (None, None) => 0,
     }
 }
@@ -1871,7 +1883,12 @@ mod kept_cap_tests {
         assert_eq!(kept_limit(Some(7680 << 20), None), 240 << 20);
         assert_eq!(kept_limit(Some((11 << 30) - 1), None), 256 << 20);
         assert_eq!(kept_limit(Some(11 << 30), None), (11 << 30) / 24);
-        assert_eq!(kept_limit(Some(u64::MAX), None), 512 << 20);
+        // 11..16 GiB keeps the band it had.
+        assert_eq!(kept_limit(Some((16 << 30) - 1), None), 512 << 20);
+        // 16 GiB and more: target / 8, the card has the room.
+        assert_eq!(kept_limit(Some(16 << 30), None), 2 << 30);
+        assert_eq!(kept_limit(Some((19 << 30) + (137 << 20)), None), ((19 << 30) + (137 << 20)) / 8);
+        assert_eq!(kept_limit(Some(u64::MAX), None), 4 << 30);
         assert_eq!(kept_limit(Some(7680 << 20), Some(0)), 0);
         assert_eq!(kept_limit(None, None), 0);
         assert_eq!(kept_limit(None, Some(256 << 20)), 256 << 20);

@@ -24,9 +24,12 @@ const ORIGIN: u32 = 0;
 /// frame early).
 const TOKEN_ON_TIMEOUT: u32 = 2;
 const SIXTIETH: Duration = Duration::from_micros(16_667);
-/// Final spin-wait margin before a frame-wait deadline (`250 us`), limiting
-/// tail CPU spin under core saturation while keeping sub-millisecond pacing.
-const SPIN_MARGIN: Duration = Duration::from_micros(250);
+/// Final spin-wait margin before a frame-wait deadline. Windows' `sleep`
+/// lands with about a millisecond of slack, so a 250 us tail spun too late:
+/// the wake-up overshoot showed as the frames just past the cap (5.5 % of
+/// them above 34.2 ms at a 33.33 ms cap). 1.5 ms of spin at 30 frames a
+/// second is about 4.5 % of one core.
+const SPIN_MARGIN: Duration = Duration::from_micros(1_500);
 
 fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
     if wait.is_zero() {
@@ -251,6 +254,7 @@ pub(crate) extern "system" fn wait(
         // The title's frame as it begins one: the origin event's new token.
         larp_tracy::frame_mark_named!("title frame (origin event)");
         crate::host::tick();
+        crate::pacing::title_frame_begin();
         crate::stall::start();
         crate::reflex::submit_begin();
         if !token.is_null() {

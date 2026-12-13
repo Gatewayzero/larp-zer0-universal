@@ -3,6 +3,55 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1-amd-nvidia-test] – 2026-12-13 (test build, AMD + NVIDIA)
+
+First test build after the VODKA 0.7.0 / 0.6.3 comparison (20 subagents, ~500 files compared line
+by line, ~4,900 hunks). Ported is what was verifiably better there and safe to take over. **Nothing
+here is measured on a NVIDIA card** — this machine has an RX 7900 XT only; the NVIDIA paths are
+compiled, not run.
+
+### Fixed (taken over from VODKA)
+- The memory target held `budget/16` + 256 MiB back instead of `budget/32` + 160 MiB: ~640 MB of
+  VRAM unused on a 20 GB card (`cardmem.rs`).
+- Staged buffer views' change log kept 4096 changes where the ended set keeps 262 144, so an older
+  copy change was invisible to `met_since` and a stale buffer view counted as fresh
+  (`descriptor/stage.rs`, `descriptor.rs` `STREAM_HISTORY`).
+- The range allocator's free-node head check (`0xAD_52DB`, `je` -> `jbe`) was not patched at all:
+  an index at or above the first reserved head could link a list into a head's own node
+  (`larp-game/src/hooks.rs`, applied in `apps/larp/src/hooks.rs`).
+- Save games: a provider or version folder that is a junction/symlink was followed, and older
+  versions were deleted *before* the newest manifest was validated — one torn write cost the last
+  good save too. Now no link is followed or deleted through, a readable version is established
+  first, and a migration removes only the blobs it copied (`xgamesave.rs`).
+- `settings.ini` was written through the fixed name `settings.ini.new` with `fs::write` (a link to
+  follow, a file to overwrite). Now `<name>.<pid>.new` with `create_new` + `sync_all`.
+- The descriptor reader's spin count and its test disagreed (32 vs 2048): one constant now
+  (`descriptor.rs` `READ_SPINS`).
+
+### Added
+- `crates/larp-gpu/src/pipeline/samplers.rs`: the title's 27 static samplers are made in a fixed
+  order right after the device and their places are part of the blob's name. On native Windows
+  NVIDIA the driver's places were otherwise whichever pipeline worker came first, so a cached blob
+  could sample through other samplers (blocky shadows, dark skin). AMD, Intel and Wine are
+  unaffected.
+- DLSS preset K as the default (`LARP_DLSS_PRESET` still wins; `M` stays reachable).
+- `docs/frame-pacing.md`: what of the frame pacing is vendor neutral, what is missing on NVIDIA
+  (no Reflex equivalent to Anti-Lag 2), and the corrected statement about `LARP_FG_PACE_MADE`
+  (it does have a reader).
+
+### Changed
+- The built-in mod loader loads `.dll`/`.asi` from `%LOCALAPPDATA%\larp\mods` only with
+  `LARP_MODS_LOCALAPPDATA=1`; `<larp-root>\mods` and `<exe-dir>\mods` are unchanged.
+
+### Not in this build (deliberately open)
+- Warm manifest / preload tiers, `DiskIndex`, `ROOT_CACHE`, heap feed shards, the `setnames` ring,
+  deferred `thin` lists, the 13 k-line optimizer (`opt.rs`), bounded card wait, dstorage
+  priorities, XMA workers, libdeflate/libopus/mimalloc.
+- Descriptor retire block (`Drop for Kept`, `Shifts` owning its buffer, `residency::settle`,
+  `neutral_for`, `VIEW_SLACK`) and the shader correctness set (`v_cmpx` VCC/EXEC, `plain_ints`,
+  `coherent_views`, unfused `v_mac_f32`).
+- Ray Reconstruction, Streamline/frame warp, XeSS: new subsystems, not a ported line.
+
 ## [2026.12.06-amd-4.3-test1] – 2026-12-06 (pre-release)
 
 Test build for AMD Radeon RX 6000 (RDNA 2), on top of 2026.12.05-amd-4.2. Shader recompile: yes.

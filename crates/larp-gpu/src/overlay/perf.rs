@@ -549,31 +549,33 @@ mod sampler {
     /// ground.
     fn colour(pool: Pool) -> [u8; 3] {
         match pool {
-            Pool::Streamed => [86, 156, 255],
-            Pool::Textures => [255, 146, 72],
-            Pool::Copies => [96, 206, 124],
-            Pool::FedHeap => [236, 206, 76],
-            Pool::Geometry => [184, 124, 255],
-            Pool::RayTracing => [255, 98, 124],
-            Pool::Bind => [80, 214, 214],
-            Pool::FrameGen => [244, 124, 206],
-            Pool::Sharpen => [140, 232, 176],
-            Pool::Upload => [168, 196, 92],
-            Pool::ReadBack => [204, 164, 126],
-            Pool::Diagnostics => [164, 164, 196],
-            Pool::AliasPool => [226, 232, 120],
+            // One family, blue violet to fuchsia, the way the panel is
+            // designed: a pool keeps its own tone, the order is the sizes'.
+            Pool::Streamed => [79, 70, 229],
+            Pool::Textures => [139, 92, 246],
+            Pool::Copies => [192, 132, 252],
+            Pool::FedHeap => [232, 121, 249],
+            Pool::Geometry => [244, 114, 182],
+            Pool::RayTracing => [108, 58, 220],
+            Pool::Bind => [168, 85, 247],
+            Pool::FrameGen => [216, 180, 254],
+            Pool::Sharpen => [147, 51, 234],
+            Pool::Upload => [99, 102, 241],
+            Pool::ReadBack => [205, 150, 255],
+            Pool::Diagnostics => [130, 120, 190],
+            Pool::AliasPool => [180, 140, 250],
         }
     }
 
     /// The rate frame generation presents at, in the head; and ray tracing,
     /// the layer's upscaler and frame generation while they run.
-    const GENERATED: [u8; 3] = [132, 204, 148];
+    const GENERATED: [u8; 3] = [192, 132, 252];
 
     /// The free space of the layer's heaps, what is under [`ROW_LEAST`]
     /// together, and the card's memory no pool names.
-    const FREE: [u8; 3] = [112, 132, 162];
-    const OTHER: [u8; 3] = [136, 140, 150];
-    const UNNAMED: [u8; 3] = [84, 92, 110];
+    const FREE: [u8; 3] = [96, 88, 128];
+    const OTHER: [u8; 3] = [120, 110, 160];
+    const UNNAMED: [u8; 3] = [255, 110, 96];
 
     /// A pool with less than this on the card has no row of its own.
     const ROW_LEAST: u64 = 64 << 20;

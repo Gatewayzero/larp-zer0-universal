@@ -177,29 +177,77 @@ fn parse_manifest(bytes: &[u8]) -> Option<Vec<String>> {
     (out.len() >= 2).then_some(out)
 }
 
+/// Whether a directory entry is a link of any kind: a symlink or a Windows
+/// reparse point (junction). Such a folder is not followed and not deleted
+/// through -- a title's save folder that is one would otherwise let
+/// `remove_dir_all` reach outside the provider's directory.
+fn linked(meta: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        // FILE_ATTRIBUTE_REPARSE_POINT
+        if meta.file_attributes() & 0x400 != 0 {
+            return true;
+        }
+    }
+    meta.is_symlink()
+}
+
 /// The container's newest committed version, if any. Removes what a crash
-/// left: unfinished versions and older ones.
+/// left behind (unfinished versions) and older versions -- but only after a
+/// readable version is established: a version whose manifest does not parse
+/// or whose blobs are gone is passed over, and its predecessors stay. (Until
+/// 12/2026 the newest was taken first and the others deleted before its
+/// manifest was read, so one torn write cost the last good save too.)
 fn current(dir: &Path) -> std::io::Result<Option<Version>> {
     let mut committed = Vec::new();
-    for entry in std::fs::read_dir(dir)?.flatten() {
+    let mut highest = 0u64;
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
         let file = entry.file_name();
-        let file = file.to_string_lossy();
+        let file = file.to_string_lossy().into_owned();
+        let number = file.strip_suffix(".new").unwrap_or(&file);
+        let Some(n) = number.strip_prefix('v').and_then(|n| n.parse::<u64>().ok()) else {
+            continue;
+        };
+        highest = highest.max(n);
+        let meta = std::fs::symlink_metadata(entry.path())?;
         if file.ends_with(".new") {
-            std::fs::remove_dir_all(entry.path())?;
-        } else if let Some(n) = file.strip_prefix('v').and_then(|n| n.parse::<u64>().ok()) {
+            if meta.is_dir() && !linked(&meta) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        } else if meta.is_dir() && !linked(&meta) {
             committed.push(n);
         }
     }
-    committed.sort_unstable();
-    let Some(&number) = committed.last() else {
-        return Ok(None);
-    };
-    for old in &committed[..committed.len() - 1] {
-        std::fs::remove_dir_all(dir.join(format!("v{old}")))?;
-    }
-    let version = dir.join(format!("v{number}"));
+    committed.sort_unstable_by(|a, b| b.cmp(a));
     let bad = || std::io::Error::new(std::io::ErrorKind::InvalidData, "bad save manifest");
-    let mut names = parse_manifest(&std::fs::read(version.join(MANIFEST))?).ok_or_else(bad)?;
+    let mut found = None;
+    for (at, number) in committed.iter().enumerate() {
+        let version = dir.join(format!("v{number}"));
+        let Ok(bytes) = std::fs::read(version.join(MANIFEST)) else {
+            continue;
+        };
+        let Some(names) = parse_manifest(&bytes) else {
+            continue;
+        };
+        // Every blob the manifest names, as a plain file of its own.
+        let whole = (2..names.len()).all(|i| {
+            std::fs::symlink_metadata(version.join((i - 2).to_string()))
+                .is_ok_and(|m| m.is_file() && !linked(&m))
+        });
+        if !whole {
+            continue;
+        }
+        found = Some((at, *number, names, version));
+        break;
+    }
+    let Some((at, number, mut names, version)) = found else {
+        return if highest == 0 { Ok(None) } else { Err(bad()) };
+    };
+    for old in &committed[at + 1..] {
+        let _ = std::fs::remove_dir_all(dir.join(format!("v{old}")));
+    }
     let blobs = names.split_off(2);
     let [name, display] = <[String; 2]>::try_from(names).map_err(|_| bad())?;
     Ok(Some(Version {
@@ -267,7 +315,9 @@ fn containers(root: &Path) -> Vec<(String, PathBuf)> {
     for entry in std::fs::read_dir(root).into_iter().flatten().flatten() {
         let path = entry.path();
         let file = entry.file_name().to_string_lossy().into_owned();
-        if !path.is_dir() {
+        // Not followed and not itself a link: a provider's folder is the
+        // title's, and a junction there would take a delete outside it.
+        if !std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir() && !linked(&m)) {
             continue;
         }
         if file.ends_with(".gone") {
@@ -308,8 +358,26 @@ fn migrate(root: &Path, name: &str, old: &Path) -> Option<PathBuf> {
             .collect();
         commit(&dir, 1, name, &display, &sources).ok()?;
     }
-    std::fs::remove_dir_all(old).ok()?;
-    tracing::debug!(container = name, "game save: moved to the versioned layout");
+    // Only the files this migration copied, then the folder if it is empty:
+    // the old layout may hold the title's own notes and backups next to the
+    // blobs, and `remove_dir_all` took those with it.
+    if let Ok(entries) = std::fs::read_dir(old) {
+        for entry in entries.flatten() {
+            let file = entry.file_name();
+            let file = file.to_string_lossy();
+            if decode(&file).is_some() || file == ".display" {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    match std::fs::remove_dir(old) {
+        Ok(()) => tracing::debug!(container = name, "game save: moved to the versioned layout"),
+        Err(e) => tracing::debug!(
+            container = name,
+            error = %e,
+            "game save: moved to the versioned layout, what was not a blob left in place"
+        ),
+    }
     Some(dir)
 }
 

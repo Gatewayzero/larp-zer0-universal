@@ -73,7 +73,9 @@ fn contended_reader_retries_until_the_record_is_published() {
         assert_eq!(
             step,
             Step::Slept {
-                spins: 32,
+                // The reader's own count: the two must not drift apart (they did,
+                // 32 written here against 2048 in `read_record`).
+                spins: super::READ_SPINS,
                 duration: Duration::from_millis(1)
             }
         );

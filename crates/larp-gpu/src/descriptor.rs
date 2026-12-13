@@ -1301,6 +1301,15 @@ pub(crate) fn writing(handle: u64) -> Writing {
     Writing(stripe)
 }
 
+/// Spin iterations [`read_record`] makes before it sleeps 1 ms (from rc6,
+/// `descriptor.rs:1384`, where the measurement is written down: 32 spins
+/// (~1 us) made recording threads fall into 1 ms sleeps on ordinary,
+/// unpreempted writes to other slots in the same stripe, producing periodic
+/// 50-100 ms frame-time spikes on Windows; 2048 spins (~tens of us) lets
+/// normal writers finish without sleeping and still backs off when one is
+/// genuinely preempted).
+pub(crate) const READ_SPINS: u32 = 2048;
+
 /// The first `N` words of the record at `handle` (3: tag, index,
 /// generation; 8: a view's whole record), never parts of two writes
 /// ([`Stripe`]).
@@ -1311,7 +1320,7 @@ pub(crate) fn read_record<const N: usize>(handle: u64) -> [u32; N] {
     use std::{hint::spin_loop, thread::sleep};
     use std::sync::atomic::{Ordering, fence};
     let stripe = stripe(handle);
-    let mut spins_left = 32u32;
+    let mut spins_left = READ_SPINS;
     #[cfg(feature = "diagnostics")]
     let mut again = false;
     loop {
@@ -1409,7 +1418,16 @@ static ENDED: std::sync::Mutex<std::collections::VecDeque<(u64, u32)>> =
 static ENDED_COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Entries [`ENDED`] keeps: after more releases than this between two asks,
 /// the asker is told that it does not have them all.
-const ENDED_LOG: usize = 1 << 14;
+// 1 << 18 (262 144) as in rc6: a streaming burst ends more views than 16 384 hold, and the
+// heap pass then falls back to checking every slot (the 0.1 s path).
+const ENDED_LOG: usize = STREAM_HISTORY;
+
+/// How long a change of a host copy stays visible to those that ask what was
+/// told since a count: one window for both the ended set and the staged
+/// buffer views' change log (`stage::LOG`). A shorter window than a burst of
+/// changes makes an older change invisible, and a view made before it then
+/// answers with the wrong bytes.
+const STREAM_HISTORY: usize = 1 << 18;
 
 /// How many table entries releases have ended so far. A record read after
 /// this count names a view a later release ends only with a later count.

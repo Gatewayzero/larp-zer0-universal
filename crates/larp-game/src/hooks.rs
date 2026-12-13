@@ -363,6 +363,11 @@ pub struct RangeAllocator {
     pub lock: usize,
     pub lock_fn: usize,
     pub unlock_fn: usize,
+    /// After `cmp word [head_a], cx`, `je` (equal to the lower head is
+    /// accepted) lets an index at or above the first reserved head through,
+    /// `0xFFFF` included: the allocator then links the list into a head's own
+    /// node. `jbe` rejects every unsigned index at or above it.
+    pub is_free_node_head: Load,
 }
 
 /// The title's pick of its upscaler (`LARP_UPSCALER`, `larp_gpu::dlss`).
@@ -1675,6 +1680,12 @@ const HOOKS: &[Hooks] = &[Hooks {
         lock: 0x76B_8E70,
         lock_fn: 0x4B40,
         unlock_fn: 0x4D9_DAB0,
+        // cmp word [908F030h], cx; je short -> jbe short (same rejection path).
+        is_free_node_head: Load {
+            rva: 0xAD_52DB,
+            old: &[0x66, 0x39, 0x0D, 0x4E, 0x9D, 0x5B, 0x08, 0x74, 0x0A],
+            new: &[0x66, 0x39, 0x0D, 0x4E, 0x9D, 0x5B, 0x08, 0x76, 0x0A],
+        },
     }),
     upscaler_mode: Some(UpscalerMode {
         pick: Function {

@@ -189,17 +189,23 @@ struct Look {
     row: u32,
     /// A line around the panel.
     border: bool,
+    /// The performance panel's colours (its own palette, not the menu's).
+    purple: bool,
+    /// Columns of the grid in pixels before scaling.
+    cell: u32,
+    /// The font's own cells (5 x 9) instead of the smoothed ones (10 x 18).
+    thin: bool,
 }
 
 impl Look {
     /// The settings menu's, at a whole scale.
     fn menu(scale: u32) -> Look {
-        Look { scale: scale as f32, margin: MARGIN, row: ROW_H, border: true }
+        Look { scale: scale as f32, margin: MARGIN, row: ROW_H, border: true, purple: false, cell: CELL_W, thin: false }
     }
 
     /// The corner panel's: closer set, with no line around it.
     fn corner(scale: f32) -> Look {
-        Look { scale, margin: 12, row: 22, border: false }
+        Look { scale, margin: 9, row: 15, border: false, purple: true, cell: 7, thin: true }
     }
 
     /// A length before scaling, in the picture's pixels.
@@ -208,24 +214,122 @@ impl Look {
     }
 }
 
-const BACKGROUND: [u8; 3] = [16, 18, 24];
-const BORDER: [u8; 3] = [58, 74, 102];
-const TITLE_BAND: [u8; 3] = [26, 32, 46];
-const SELECTED_BAND: [u8; 3] = [36, 54, 86];
-const RULE: [u8; 3] = [46, 54, 70];
-const MARK: [u8; 3] = [238, 241, 246];
+/// The colours a panel is drawn with: the menu's own, and the performance
+/// panel's purple set (the one the overlay was designed in).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Palette {
+    background: [u8; 3],
+    border: [u8; 3],
+    /// The accent down the panel's left side.
+    accent: [u8; 3],
+    title_band: [u8; 3],
+    selected_band: [u8; 3],
+    rule: [u8; 3],
+    mark: [u8; 3],
+    heading: [u8; 3],
+    text: [u8; 3],
+    dim: [u8; 3],
+    value: [u8; 3],
+    fixed: [u8; 3],
+    now: [u8; 3],
+    later: [u8; 3],
+    /// The bottom of a bar graph's bars and their top.
+    bar_low: [u8; 3],
+    bar_high: [u8; 3],
+    /// A frame over half again as long as the median.
+    bar_hitch: [u8; 3],
+}
 
-fn tone(tone: Tone) -> [u8; 3] {
+const MENU_PALETTE: Palette = Palette {
+    background: [16, 18, 24],
+    border: [58, 74, 102],
+    accent: [58, 74, 102],
+    title_band: [26, 32, 46],
+    selected_band: [36, 54, 86],
+    rule: [46, 54, 70],
+    mark: [238, 241, 246],
+    heading: [238, 241, 246],
+    text: [214, 220, 230],
+    dim: [128, 138, 152],
+    value: [146, 210, 255],
+    fixed: [228, 182, 100],
+    now: [132, 204, 148],
+    later: [212, 170, 112],
+    bar_low: [96, 124, 176],
+    bar_high: [146, 210, 255],
+    bar_hitch: [228, 182, 100],
+};
+
+/// The performance panel's: near-black violet ground, lilac values, amber
+/// for what is fixed from outside, and bars in the violet family with a
+/// near-white top for a hitch.
+const PERF_PALETTE: Palette = Palette {
+    background: [10, 8, 16],
+    border: [66, 42, 104],
+    accent: [146, 84, 220],
+    title_band: [22, 14, 38],
+    selected_band: [40, 24, 72],
+    rule: [56, 40, 88],
+    mark: [243, 240, 250],
+    heading: [243, 240, 250],
+    text: [168, 160, 198],
+    dim: [121, 115, 143],
+    value: [200, 182, 255],
+    fixed: [228, 182, 100],
+    now: [192, 132, 252],
+    later: [228, 182, 100],
+    bar_low: [124, 58, 237],
+    bar_high: [192, 132, 252],
+    bar_hitch: [255, 110, 96],
+};
+
+fn palette(look: &Look) -> Palette {
+    if look.purple {
+        PERF_PALETTE
+    } else {
+        MENU_PALETTE
+    }
+}
+
+fn tone(tone: Tone, palette: Palette) -> [u8; 3] {
     match tone {
-        Tone::Heading => [238, 241, 246],
-        Tone::Text => [214, 220, 230],
-        Tone::Dim => [128, 138, 152],
-        Tone::Value => [146, 210, 255],
-        Tone::Fixed => [228, 182, 100],
-        Tone::Now => [132, 204, 148],
-        Tone::Later => [212, 170, 112],
+        Tone::Heading => palette.heading,
+        Tone::Text => palette.text,
+        Tone::Dim => palette.dim,
+        Tone::Value => palette.value,
+        Tone::Fixed => palette.fixed,
+        Tone::Now => palette.now,
+        Tone::Later => palette.later,
         Tone::Rgb(colour) => colour,
     }
+}
+
+/// A bar graph's bar: its height (255 the row's) into the palette's two
+/// bar colours; a hitch in the bright one.
+fn bar_colour(tall: u8, tone_of: Tone, palette: Palette) -> [u8; 3] {
+    if tone_of == Tone::Fixed {
+        return palette.bar_hitch;
+    }
+    let t = f32::from(tall) / 255.0;
+    std::array::from_fn(|n| {
+        (f32::from(palette.bar_low[n]) + (f32::from(palette.bar_high[n]) - f32::from(palette.bar_low[n])) * t).round() as u8
+    })
+}
+
+/// The space under a banner row before the panel's first row: the design
+/// sets the banner off the rows below it.
+fn banner_gap(panel: &Panel, look: &Look) -> u32 {
+    if look.purple && panel.rows.first().is_some_and(|r| r.band == Band::Title) {
+        look.row
+    } else {
+        0
+    }
+}
+
+/// A glyph's height before scaling: the thin set's cells are the font's own,
+/// the smoothed ones twice that.
+fn glyph_height(look: &Look) -> u32 {
+    if look.thin { font::HEIGHT as u32 } else { GLYPH_H }
 }
 
 fn row_height(band: &Band, look: &Look) -> u32 {
@@ -246,8 +350,11 @@ fn top(panel: &Panel, look: &Look) -> u32 {
 
 /// The panel's size in pixels before scaling.
 fn size(panel: &Panel, look: &Look) -> (u32, u32) {
-    let width = 2 * look.margin + u32::from(panel.columns) * CELL_W;
-    let height = top(panel, look) + look.margin + panel.rows.iter().map(|r| row_height(&r.band, look)).sum::<u32>();
+    let width = 2 * look.margin + u32::from(panel.columns) * look.cell;
+    let height = top(panel, look)
+        + look.margin
+        + panel.rows.iter().map(|r| row_height(&r.band, look)).sum::<u32>()
+        + banner_gap(panel, look);
     (width, height)
 }
 
@@ -279,7 +386,8 @@ fn raster(panel: &Panel, look: Look) -> Picture {
     let px = |v: u32| look.px(v);
     let (width, height) = (px(w).max(1), px(h).max(1));
     let one = px(1).max(1);
-    let mut pixels = vec![BACKGROUND; (width * height) as usize];
+    let pal = palette(&look);
+    let mut pixels = vec![pal.background; (width * height) as usize];
     let mut fill = |x0: u32, y0: u32, x1: u32, y1: u32, colour: [u8; 3]| {
         let (x0, x1) = (x0.min(width), x1.min(width));
         for y in y0..y1.min(height) {
@@ -290,36 +398,76 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         }
     };
     if look.border {
-        fill(0, 0, width, one, BORDER);
-        fill(0, height - one, width, height, BORDER);
-        fill(0, 0, one, height, BORDER);
-        fill(width - one, 0, width, height, BORDER);
+        fill(0, 0, width, one, pal.border);
+        fill(0, height - one, width, height, pal.border);
+        fill(0, 0, one, height, pal.border);
+        fill(width - one, 0, width, height, pal.border);
+    } else {
+        // No line around it: a thin edge down its left side, in the accent
+        // colour, which sets the panel off the frame behind it.
+        fill(0, 0, (one / 2).max(1), height, pal.accent);
     }
     let mut y = top(panel, &look);
+    // A hairline above each group the panel is read in: under the PC's and
+    // the card's rows ([`Band::Head`]), above the card's memory (the thick
+    // meter) and above ray tracing. Look only: the rows are the panel's.
+    let mut seps: Vec<u32> = Vec::new();
+    {
+        let mut at = top(panel, &look);
+        for row in &panel.rows {
+            let group = matches!(row.band, Band::Head)
+                || matches!(row.band, Band::Meter { thick: 4, .. })
+                || row.spans.first().is_some_and(|s| s.text == "RT");
+            if group {
+                seps.push(at);
+            }
+            at += row_height(&row.band, &look);
+            if row.band == Band::Title {
+                at += banner_gap(panel, &look);
+            }
+        }
+    }
     // Text, drawn once the bands are down: column, top before scaling, the
     // glyphs' size (1, or 2 for a head row's first span), text, colour.
     let mut texts: Vec<(u32, u32, u32, &str, [u8; 3])> = Vec::new();
     for row in &panel.rows {
         let rh = row_height(&row.band, &look);
         let (y0, y1) = (px(y), px(y + rh));
+        if seps.contains(&y) {
+            fill(px(look.margin), y0, width - px(look.margin), (y0 + one).min(height), pal.rule);
+        }
         match &row.band {
-            Band::Title => fill(one, y0, width - one, y1, TITLE_BAND),
-            Band::Selected => fill(px(look.margin / 2), y0, width - px(look.margin / 2), y1, SELECTED_BAND),
+            Band::Title => {
+                fill(one, y0, width - one, y1, pal.title_band);
+                // A hairline under the banner, bright at its left and
+                // fading out to the right.
+                let line = y1.saturating_sub(one);
+                let half = width / 3;
+                fill(one, line, half, y1, pal.accent);
+                fill(half, line, width - one, y1, pal.border);
+            }
+            Band::Selected => fill(px(look.margin / 2), y0, width - px(look.margin / 2), y1, pal.selected_band),
             Band::Rule => {
                 let line = px(y + rh / 2);
-                fill(px(look.margin), line, width - px(look.margin), line + one, RULE);
+                fill(px(look.margin), line, width - px(look.margin), line + one, pal.rule);
             }
             Band::Bars(bars) => {
-                // A baseline, and the bars standing on it in slots of three
-                // (two of bar, one of gap) before scaling.
+                // A hairline top and bottom, and the bars between them in
+                // slots of two (one of bar, one of gap) before scaling, so
+                // that they read as lines and not as a comb.
                 let (left, right) = (look.margin, w - look.margin);
-                let base = y + rh - 1;
-                fill(px(left), px(base), px(right), y1, RULE);
+                let (base, head) = (y + rh - 1, y);
+                fill(px(left), px(head), px(right), px(head) + one, pal.rule);
+                fill(px(left), px(base), px(right), y1, pal.rule);
                 let shown = bars.len().min(((right - left) / 3) as usize);
                 let mut x = right - shown as u32 * 3;
                 for &(tall, tone_of) in &bars[bars.len() - shown..] {
-                    let bar = (u32::from(tall) * (rh - 2) / 255).max(u32::from(tall > 0));
-                    fill(px(x), px(base - bar), px(x + 2), px(base), tone(tone_of));
+                    let bar = (u32::from(tall) * (rh - 3) / 255).max(u32::from(tall > 0));
+                    // One unit of bar, two of gap: with 144 bars that is the
+                    // panel's width, as in the design, and never thinner than
+                    // a pixel once scaled.
+                    let (x0, x1) = (px(x), px(x + 1).max(px(x) + 1));
+                    fill(x0, px(base - bar), x1, px(base), bar_colour(tall, tone_of, pal));
                     x += 3;
                 }
                 y += rh;
@@ -329,7 +477,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 let (left, right) = (px(look.margin), px(w - look.margin));
                 let (top, bottom) = (px(y + 1), px(y + 1 + u32::from(*thick)));
                 let bottom = bottom.max(top + 1);
-                fill(left, top, right, bottom, RULE);
+                fill(left, top, right, bottom, pal.rule);
                 let along = |at: u64| left + (at * u64::from(right - left) / u64::from(u16::MAX)) as u32;
                 let mut at = 0u64;
                 for &(len, colour) in parts {
@@ -339,7 +487,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 }
                 if let Some(mark) = mark {
                     let x = along(u64::from(*mark)).min(right - one);
-                    fill(x, y0, x + one, y1, MARK);
+                    fill(x, y0, x + one, y1, pal.mark);
                 }
                 y += rh;
                 continue;
@@ -350,18 +498,23 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         // span's are twice the size and the others stand on its baseline (a
         // glyph's is 14 of its 18 rows down).
         let head = row.band == Band::Head;
-        let first = y + rh.saturating_sub(GLYPH_H * if head { 2 } else { 1 }) / 2;
+        let gh = glyph_height(&look);
+        let first = y + rh.saturating_sub(gh * if head { 2 } else { 1 }) / 2;
         for (n, span) in row.spans.iter().enumerate() {
             let (big, at) = match (head, n) {
                 (true, 0) => (2, first),
-                (true, _) => (1, first + 14),
+                (true, _) => (1, first + gh * 14 / 18),
                 (false, _) => (1, first),
             };
-            texts.push((u32::from(span.column), at, big, span.text.as_str(), tone(span.tone)));
+            texts.push((u32::from(span.column), at, big, span.text.as_str(), tone(span.tone, pal)));
         }
         y += rh;
+        if row.band == Band::Title {
+            y += banner_gap(panel, &look);
+        }
     }
     let is_zh_tw = larp_core::i18n::language() == "zh-TW";
+    let gh = glyph_height(&look);
     for (column, top, big, text, colour) in texts {
         let mut col = column;
         for c in text.chars() {
@@ -374,13 +527,25 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 continue;
             }
             if c.is_ascii() {
-                let glyph = font::glyph(c);
-                let left = look.margin + col * CELL_W + big;
+                // The thin set's glyphs are the font's own cells, the smoothed
+                // ones twice that; both are laid over the picture by how much
+                // of each of its pixels they cover.
+                let glyph: Vec<Vec<bool>> = if look.thin {
+                    font::thin(c).iter().map(|row| row.to_vec()).collect()
+                } else {
+                    font::glyph(c).iter().map(|row| row.to_vec()).collect()
+                };
+                let (gw, ghg) = if look.thin {
+                    (font::WIDTH as u32, font::HEIGHT as u32)
+                } else {
+                    (2 * font::WIDTH as u32, 2 * font::HEIGHT as u32)
+                };
+                let left = look.margin + col * look.cell + big;
                 // The picture's pixels for one of the glyph's.
                 let k = look.scale * big as f32;
                 let (x0, y0) = (px(left), px(top));
-                let x1 = px(left + glyph[0].len() as u32 * big).min(width);
-                let y1 = px(top + GLYPH_H * big).min(height);
+                let x1 = px(left + gw * big).min(width);
+                let y1 = px(top + ghg * big).min(height);
                 for y in y0..y1 {
                     let (v0, v1) = ((y - y0) as f32 / k, (y + 1 - y0) as f32 / k);
                     for x in x0..x1 {
@@ -405,10 +570,10 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                     }
                 }
             } else {
-                let left = look.margin + col * CELL_W;
+                let left = look.margin + col * look.cell;
                 let (x0, y0) = (px(left), px(top));
-                let cell_w_px = px(cw * CELL_W).max(1);
-                let cell_h_px = px(GLYPH_H * big).max(1);
+                let cell_w_px = px(cw * look.cell).max(1);
+                let cell_h_px = px(gh * big).max(1);
                 if let Some(mask) = font::rasterize_unicode(c, cell_w_px, cell_h_px, is_zh_tw) {
                     let x1 = (x0 + cell_w_px).min(width);
                     let y1 = (y0 + cell_h_px).min(height);
@@ -521,6 +686,25 @@ pub(crate) unsafe fn encode(picture: &Picture, texel: Texel, to: *mut u8, pitch:
 /// was drawn with (`look_of` gives it, or none if the panel does not fit),
 /// unless it is the one numbered `drawn`. Drawn outside the place's lock,
 /// which [`show`] takes.
+/// The performance panel's banner: the layer's name at the left and the key
+/// that hides the panel at the right, over the panel's own rows.
+fn with_banner(mut panel: Panel) -> Panel {
+    const NAME: &str = "LARP-ZER0";
+    const KEY: &str = "F9";
+    let at = panel.columns.saturating_sub(larp_core::i18n::display_width(KEY) as u16);
+    panel.rows.insert(
+        0,
+        Row {
+            band: Band::Title,
+            spans: vec![
+                Span { column: 0, text: NAME.to_owned(), tone: Tone::Heading },
+                Span { column: at, text: KEY.to_owned(), tone: Tone::Dim },
+            ],
+        },
+    );
+    panel
+}
+
 fn picture(place: Place, drawn: u64, look_of: impl FnOnce(&Panel) -> Option<Look>) -> Option<(u64, Picture, Look)> {
     let (number, panel) = {
         let panel = SLOTS[place as usize].panel.lock().unwrap_or_else(|e| e.into_inner());
@@ -530,6 +714,7 @@ fn picture(place: Place, drawn: u64, look_of: impl FnOnce(&Panel) -> Option<Look
         }
         (*number, panel.clone())
     };
+    let panel = if place == Place::Corner { with_banner(panel) } else { panel };
     let look = look_of(&panel)?;
     Some((number, raster(&panel, look), look))
 }
@@ -568,7 +753,7 @@ mod copy {
     /// are 18 pixels, a little above the system's own text. In eighths, so
     /// that the panel's edges fall the same from one drawing to the next.
     fn corner_scale(back_height: u32) -> f32 {
-        const AT_96_DPI: f32 = 0.75;
+        const AT_96_DPI: f32 = 1.25;
         let (dpi, client_height) = crate::host::shown_dpi().unwrap_or((96, back_height));
         let stretch = if client_height > 0 { back_height as f32 / client_height as f32 } else { 1.0 };
         ((dpi as f32 / 96.0 * AT_96_DPI * stretch * 8.0).round() / 8.0).clamp(0.5, 4.0)

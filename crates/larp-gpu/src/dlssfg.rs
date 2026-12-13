@@ -293,6 +293,13 @@ pub(crate) fn fsr_version_made() -> Option<String> {
     held(&FSR_RUNS).clone()
 }
 
+/// The frames asked for to each of the title's (0: off), as the settings menu last asked: for
+/// callers that must know whether generation was asked for at all (`crate::xefg`, which takes
+/// its multiplier from it when it is chosen as the generator).
+pub fn asked_count() -> u32 {
+    asked()
+}
+
 /// What was asked for.
 fn asked() -> u32 {
     ASKED.load(Relaxed)
@@ -1424,6 +1431,24 @@ fn switch(
     wanted
 }
 
+/// `LARP_FG_PACE_MADE=0`: the pictures after the first generated one are
+/// paced from the title's present, as before; else (the default) from the
+/// moment that first generated picture was handed to the swap chain. The
+/// generation's own time (the evaluation and the copies before the first
+/// picture) is otherwise taken off the first step and added to the last,
+/// which made the gaps alternate short and long at an even count.
+fn pace_made() -> bool {
+    static PACE: OnceLock<bool> = OnceLock::new();
+    *PACE.get_or_init(|| {
+        let off = std::env::var("LARP_FG_PACE_MADE")
+            .is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false" | "no"));
+        if off {
+            tracing::info!("frame generation: LARP_FG_PACE_MADE=0, the pictures are paced from the title's present");
+        }
+        !off
+    })
+}
+
 /// The title presents `shown` (a title texture's host copy of `size`)
 /// with the planes `over` it, in a window of `window`; `format` is the
 /// swap chain's, which fits `shown`. True: its picture is shown by us,
@@ -1711,13 +1736,18 @@ pub(crate) fn present(
         return true;
     }
     // The first generated frame now; the others and the title's own at
-    // even steps of its frame time.
+    // even steps of its frame time, from the title's present (`now`) or,
+    // with `LARP_FG_PACE_MADE` on, from when this one was handed over:
+    // that keeps both gaps at one step instead of one short and one long.
+    // `step` is at least 4 ms / (each + 1) (`p.interval`'s clamp above),
+    // so the deadlines rise with `k` and none is made up behind another.
     p.show(host, Shown::Generated(0));
+    let anchor = if pace_made() { Instant::now() } else { now };
     let step = p.interval / (each + 1);
     for k in 1..each {
-        p.waiting.push_back((now + step * k, Shown::Generated(k as usize)));
+        p.waiting.push_back((anchor + step * k, Shown::Generated(k as usize)));
     }
-    p.waiting.push_back((now + step * each, Shown::Kept));
+    p.waiting.push_back((anchor + step * each, Shown::Kept));
     drop(presenting);
     WAITING.notify_one();
     true

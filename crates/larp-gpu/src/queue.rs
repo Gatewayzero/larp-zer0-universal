@@ -330,6 +330,10 @@ fn drain_held(all: bool) {
         at_value = false;
         let queues = lock(&WAITING).clone();
         let mut moved = false;
+        // Queues this pass empties are taken off [`WAITING`] in one `retain`
+        // at its end, not one per queue: a pass that frees many queues walked
+        // the list under its lock once per queue.
+        let mut emptied: Vec<usize> = Vec::new();
         for q in queues {
             // SAFETY: a live queue: one is freed and taken off the list
             // only with `RELEASING` held, which this pass holds
@@ -452,8 +456,12 @@ fn drain_held(all: bool) {
                 moved = true;
             }
             if held.is_empty() {
-                lock(&WAITING).retain(|&w| w != q);
+                emptied.push(q);
             }
+        }
+        if !emptied.is_empty() {
+            // SAFETY: as above: taken with `RELEASING` held.
+            lock(&WAITING).retain(|w| !emptied.contains(w));
         }
         if !moved {
             break;

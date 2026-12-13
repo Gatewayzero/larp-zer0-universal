@@ -337,9 +337,15 @@ const DLSS_MV_LOW_RES: i32 = 1 << 1;
 const DLSS_MV_JITTERED: i32 = 1 << 2;
 const DLSS_DEPTH_INVERTED: i32 = 1 << 3;
 const DLSS_AUTO_EXPOSURE: i32 = 1 << 6;
-/// `NVSDK_NGX_DLSS_Hint_Render_Preset_K`: the transformer model's default
-/// for DLAA, Quality and Balanced.
+/// `NVSDK_NGX_DLSS_Hint_Render_Preset_M`: kept as the documented, measured
+/// alternative to [`PRESET_K`]; `LARP_DLSS_PRESET=M` selects it by number.
+#[allow(dead_code)]
 const PRESET_M: u32 = 13;
+/// `NVSDK_NGX_DLSS_Hint_Render_Preset_K`: the preset VODKA 0.7.0 defaults to
+/// (DLSS 4's transformer model) instead of M -- M is the older default and
+/// the only one our own runs have been measured with, so this stays the
+/// fallback when `LARP_DLSS_PRESET=M` asks for it.
+const PRESET_K: u32 = 11;
 
 /// `NVSDK_NGX_SUCCEED`.
 pub(crate) fn succeeded(result: u32) -> bool {
@@ -585,7 +591,17 @@ fn registry_text(key: &str, value: &str) -> Option<String> {
 fn load_core() -> Result<(usize, String), String> {
     use windows_sys::Win32::System::LibraryLoader::LoadLibraryW;
     let mut tried = Vec::new();
-    let named = core_folders().into_iter().map(|folder| format!(r"{}\_nvngx.dll", folder.trim_end_matches('\\')));
+    // The model folder (`LARP_DLSS_PATH`) comes first: whoever puts the frame
+    // generation model there puts the core (`_nvngx.dll`) beside it, and a card
+    // whose driver keeps no NGXCore registry entry has nowhere else to look.
+    let model = std::env::var("LARP_DLSS_PATH").ok().filter(|p| !p.trim().is_empty());
+    let in_model = model.iter().flat_map(|folder| {
+        let folder = folder.trim_end_matches('\\');
+        [format!(r"{folder}\_nvngx.dll"), format!(r"{folder}\nvngx.dll")]
+    });
+    let named = in_model.chain(
+        core_folders().into_iter().map(|folder| format!(r"{}\_nvngx.dll", folder.trim_end_matches('\\'))),
+    );
     for path in named.chain(["_nvngx.dll".to_owned(), "nvngx.dll".to_owned()]) {
         let w = wide(&path);
         // SAFETY: a terminated path.
@@ -640,7 +656,9 @@ fn probe(allocate: GetParams, destroy: DestroyParams) -> Option<Layout> {
     None
 }
 
-/// The preset asked (`LARP_DLSS_PRESET`: a letter or the number), else M.
+/// The preset asked (`LARP_DLSS_PRESET`: a letter or the number), else K.
+/// K is DLSS 4's transformer default (as in VODKA 0.7.0); `M` stays reachable
+/// for the runs this build was measured with.
 fn preset() -> u32 {
     match std::env::var("LARP_DLSS_PRESET") {
         Ok(v) => {
@@ -649,11 +667,11 @@ fn preset() -> u32 {
                 Ok(n) => n,
                 Err(_) => match v.to_ascii_uppercase().as_bytes() {
                     [c @ b'A'..=b'O'] => u32::from(c - b'A') + 1,
-                    _ => PRESET_M,
+                    _ => PRESET_K,
                 },
             }
         }
-        Err(_) => PRESET_M,
+        Err(_) => PRESET_K,
     }
 }
 

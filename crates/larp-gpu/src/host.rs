@@ -2199,11 +2199,18 @@ fn create() -> windows::core::Result<Host> {
             // card supports) picks another: 32 on a card of 32 and 64 (AMD RDNA) translates with
             // the forms tested on NVIDIA. (A black picture on AMD was the view
             // heap's size, `descriptor::host::probe_view_limit`, not this.)
-            let max = std::env::var("LARP_HOST_MAX_WAVE")
-                .ok()
-                .and_then(|v| v.trim().parse::<u32>().ok())
-                .filter(|&n| n >= o1.WaveLaneCountMin && n <= o1.WaveLaneCountMax && n.is_power_of_two())
-                .unwrap_or(o1.WaveLaneCountMax);
+            //
+            // `LARP_HOST_WAVE` is the older spelling of the same switch and is read as a
+            // fallback: it sits in `larp_shader::SWITCHES`, so setting it changes the shader
+            // cache key — before this it changed the key and nothing else, paying a full
+            // retranslation for no effect.
+            let pick = |name: &str| {
+                std::env::var(name)
+                    .ok()
+                    .and_then(|v| v.trim().parse::<u32>().ok())
+                    .filter(|&n| n >= o1.WaveLaneCountMin && n <= o1.WaveLaneCountMax && n.is_power_of_two())
+            };
+            let max = pick("LARP_HOST_MAX_WAVE").or_else(|| pick("LARP_HOST_WAVE")).unwrap_or(o1.WaveLaneCountMax);
             tracing::info!(lanes = max, "host device: shaders translated for waves of this many lanes");
             larp_shader::emit::set_host_max_wave(max);
         }
@@ -2382,6 +2389,17 @@ unsafe fn create_host_device() -> windows::core::Result<ID3D12Device> {
             match created {
                 Ok(dev) => match enhanced_barriers(&dev) {
                     Ok(()) => {
+                        // The card's memory as the governor goes by it
+                        // (`crate::cardmem` `dynamic_vram_enabled`): a card
+                        // under 10 GB, where the system lets the use pass the
+                        // budget and reaches the removal, gets it by itself.
+                        crate::cardmem::note_adapter_vram_mb(vram_mb as u64);
+                        // The title's static samplers in one order, before
+                        // anything else has one: on native Windows NVIDIA the
+                        // driver's places are otherwise whichever worker came
+                        // first, and a cached blob from another run samples
+                        // through other samplers (`pipeline::samplers`).
+                        crate::pipeline::samplers::prime(&dev);
                         tracing::info!(
                             adapter = %name,
                             vendor = format_args!("{vendor:#06x}"),
@@ -15263,7 +15281,9 @@ pub(crate) fn swap_format(format: DXGI_FORMAT) -> Option<DXGI_FORMAT> {
     })
 }
 
-const BUFFERS: u32 = 2;
+// 3 back buffers as in rc6 (`host.rs:15160`): with 2, Present blocks as soon as both are in
+// use, which lands exactly on the frames measured just past the cap. Costs one frame of latency.
+const BUFFERS: u32 = 3;
 
 /// Whether the swap chain was made to present without waiting for the
 /// screen's refresh and with tearing allowed (the system says it can:
@@ -15390,6 +15410,22 @@ impl Plots {
             self.last[i] = 0;
         }
     }
+}
+
+/// For the frame log (`crate::pacing`): the running totals, since the start,
+/// of the microseconds the submitting thread spent waiting for the card and
+/// of the microseconds the card's queues stood with nothing of ours queued.
+pub(crate) fn pacing_counters() -> [u64; 2] {
+    [SUBMISSION_US[1].load(Ordering::Relaxed), CARD_CLOCK_US[0].load(Ordering::Relaxed)]
+}
+
+/// One line of the frame log (`crate::pacing`): this frame, whether frame
+/// generation presented it, and what the display said afterwards.
+fn log_frame(chain: &IDXGISwapChain3, frame: u64, generated: bool, present_us: f64, air: u64) {
+    let mut stats = windows::Win32::Graphics::Dxgi::DXGI_FRAME_STATISTICS::default();
+    // SAFETY: a live swap chain, a plain statistics query.
+    let known = unsafe { chain.GetFrameStatistics(&mut stats) }.is_ok();
+    crate::pacing::frame(frame, generated, present_us, air, known.then_some(stats), pacing_counters());
 }
 
 /// The frame rate, shown in the window's caption every second and logged
@@ -15918,6 +15954,9 @@ impl Host {
         let read_now = crate::capture::wanted(frame) || crate::capture::listed(frame);
         let laid: Vec<crate::dlssfg::Over> = over.iter().map(|plane| (plane.0, plane.1)).collect();
         if crate::dlssfg::present(self, &p.swap_chain, shown, &laid, [own.0, own.1], [width, height], format, read_now) {
+            if crate::pacing::on() {
+                log_frame(&p.swap_chain, frame, true, 0.0, 0);
+            }
             p.meter.frame(p.hwnd);
             return Some(false);
         }
@@ -16038,9 +16077,15 @@ impl Host {
                 let called = std::time::Instant::now();
                 crate::xefg::before_present();
                 presented(p.swap_chain.Present(0, present_flags()));
+                let inside = called.elapsed();
                 crate::xefg::after_present();
                 if flown != 0 {
-                    present_ahead(flown, air, called.elapsed());
+                    present_ahead(flown, air, inside);
+                }
+                // The frame log (`LARP_FRAME_LOG`): what the display did with
+                // this frame, and how long the card had been idle in it.
+                if crate::pacing::on() {
+                    log_frame(&p.swap_chain, frame, false, inside.as_secs_f64() * 1e6, air);
                 }
             }
             p.meter.frame(p.hwnd);

@@ -114,10 +114,11 @@ pub(crate) struct Figures {
 }
 
 impl Figures {
-    /// What the layer aims to stay under: the budget less a sixteenth of
-    /// it, at least [`MARGIN_LEAST`].
+    /// What the layer aims to stay under: the budget less a thirty-second of
+    /// it, at least [`MARGIN_LEAST`]. (A sixteenth held ~640 MB more than the
+    /// card needed on a 20 GB card; [`Figures::reserve`] comes on top.)
     pub(crate) fn target(&self) -> u64 {
-        self.budget.saturating_sub((self.budget / 16).max(MARGIN_LEAST))
+        self.budget.saturating_sub((self.budget / 32).max(MARGIN_LEAST))
     }
 
     /// The free space the streamed textures' heaps are held at while the
@@ -130,7 +131,7 @@ impl Figures {
 }
 
 /// The least margin between the budget and the target.
-const MARGIN_LEAST: u64 = 256 << 20;
+const MARGIN_LEAST: u64 = 160 << 20;
 /// The bounds of [`Figures::reserve`].
 const RESERVE_LEAST: u64 = 256 << 20;
 const RESERVE_MOST: u64 = 1 << 30;
@@ -306,6 +307,18 @@ static DYNAMIC_STAGE: AtomicU32 = AtomicU32::new(0);
 static TEXTURE_DROP_PLACED: AtomicBool = AtomicBool::new(false);
 static DYNAMIC_VRAM_ON: OnceLock<bool> = OnceLock::new();
 
+/// The chosen adapter's dedicated video memory in MB as the host device saw
+/// it when it was made (`crate::host` `create_host_device`); 0: not set.
+static ADAPTER_VRAM_MB: AtomicU64 = AtomicU64::new(0);
+
+/// Records the chosen adapter's dedicated video memory, in MB
+/// (`crate::host`): [`dynamic_vram_enabled`] turns the governor on by
+/// itself under [`GOVERNOR_UNDER_MB`]. Call before the first figures are
+/// asked; unset, the governor stays off.
+pub fn note_adapter_vram_mb(mb: u64) {
+    ADAPTER_VRAM_MB.store(mb, Relaxed);
+}
+
 const MAX_DYNAMIC_STAGE: u32 = 4;
 const HARD_OVER_BUDGET_HOLD: Duration = Duration::from_secs(2);
 const HARD_OVER_BUDGET_COOLDOWN: Duration = Duration::from_secs(4);
@@ -427,19 +440,39 @@ impl DynamicGovernor {
     }
 }
 
-/// Whether the dynamic DXGI VRAM pressure governor (`LARP_DYNAMIC_VRAM`) is enabled.
-/// Off by default to preserve 1:1 texture detail and prevent mid-drive band-drop
-/// re-stream spikes on cards with sufficient VRAM; set `LARP_DYNAMIC_VRAM=1`
-/// (or `on`/`true`/`yes`) to opt in on tighter 8-10 GB cards.
+/// Whether the dynamic DXGI VRAM pressure governor is enabled: on to preserve
+/// 1:1 texture detail and prevent mid-drive band-drop re-stream spikes on cards
+/// with room to spare, and by itself on cards with less than
+/// [`GOVERNOR_UNDER_MB`] of dedicated video memory, where a budget the system
+/// lets the use pass reaches the removal the module comment tells of.
+/// `LARP_DYNAMIC_VRAM` says it for the run whatever the card: `1`/`on`/`true`/
+/// `yes` on, `0`/`off`/`false`/`no` off; unset, the card's memory decides.
 pub fn dynamic_vram_enabled() -> bool {
     *DYNAMIC_VRAM_ON.get_or_init(|| {
-        let on = std::env::var("LARP_DYNAMIC_VRAM").ok().is_some_and(|v| {
-            matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes")
+        let said = std::env::var("LARP_DYNAMIC_VRAM").ok().and_then(|v| {
+            match v.trim().to_ascii_lowercase().as_str() {
+                "1" | "true" | "on" | "yes" => Some(true),
+                "0" | "false" | "off" | "no" => Some(false),
+                _ => None,
+            }
         });
-        tracing::info!(on, "card memory: dynamic VRAM texture governor (LARP_DYNAMIC_VRAM)");
+        let vram_mb = ADAPTER_VRAM_MB.load(Relaxed);
+        let on = said.unwrap_or(vram_mb > 0 && vram_mb < GOVERNOR_UNDER_MB);
+        tracing::info!(
+            on,
+            vram_mb,
+            env_set = said.is_some(),
+            "card memory: dynamic VRAM texture governor (LARP_DYNAMIC_VRAM)"
+        );
         on
     })
 }
+
+/// The dedicated video memory under which the governor is on by itself
+/// ([`dynamic_vram_enabled`]): a card of less than 10 GB, where the
+/// system's budget is small enough that the use passing it reaches the
+/// device's removal (the module comment's two runs, on a card of 7.1 GB).
+const GOVERNOR_UNDER_MB: u64 = 10 * 1024;
 
 /// The player's texture detail: `levels` below the title's choice.
 pub fn ask_texture_drop(levels: u32) {

@@ -632,6 +632,9 @@ impl HostPipeline {
         // signature is made.
         let mut ranges: Vec<Box<D3D12_DESCRIPTOR_RANGE1>> = Vec::new();
         let mut samplers = Vec::new();
+        // The same samplers as the translated form gives them: the blob's name
+        // takes their places on native Windows NVIDIA (`super::samplers`).
+        let mut static_samplers: Vec<larp_shader::emit::StaticSampler> = Vec::new();
         let mut bound = Vec::new();
         for &(shader, visibility, quad) in &stages {
             let translated = translation(shader, quad)?;
@@ -741,6 +744,7 @@ impl HostPipeline {
                 }
             }
             for (n, s) in t.static_samplers.iter().enumerate() {
+                static_samplers.push(*s);
                 samplers.push(D3D12_STATIC_SAMPLER_DESC {
                     Filter: D3D12_FILTER(s.filter as i32),
                     AddressU: D3D12_TEXTURE_ADDRESS_MODE(s.address[0] as i32),
@@ -759,13 +763,18 @@ impl HostPipeline {
             }
             bound.push(stage);
         }
-        let (root, root_blob) = match root_signature(&host.device, &params, &samplers, compute.is_some()) {
+        let (root, mut root_blob) = match root_signature(&host.device, &params, &samplers, compute.is_some()) {
             Ok(root) => root,
             Err(e) => {
                 tracing::warn!(error = %e, ?shaders, "host root signature: refused");
                 return None;
             }
         };
+        // The static samplers' places, where the driver's order matters
+        // (NVIDIA, `super::samplers`): part of the name, so a blob made with
+        // other places is never read. The root signature itself, which the
+        // driver's own shader cache goes by, keeps its bytes.
+        root_blob.extend_from_slice(&super::samplers::places(&host.device, &static_samplers));
         let code = |i: usize| {
             stages.get(i).and_then(|&(s, _, quad)| translation(s, quad)).map_or(
                 D3D12_SHADER_BYTECODE::default(),

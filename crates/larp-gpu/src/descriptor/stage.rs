@@ -145,7 +145,13 @@ const SWEEP_FRAMES: u64 = 4;
 const FRAMED_MOST: usize = 1 << 15;
 /// Changes of host copies kept for those that ask what was told since a
 /// count ([`met_since`], [`changes_in`]).
-const LOG: usize = 4096;
+///
+/// As long as the ended set's window (`super::STREAM_HISTORY`), not 4096: a
+/// change older than the window is invisible to `met_since`, and a staged
+/// buffer view whose copy changed after it was made then counts as fresh --
+/// it answers with the wrong bytes. The window is what a change has to stay
+/// visible for; 4096 changes are a fraction of one busy frame.
+const LOG: usize = super::STREAM_HISTORY;
 const BUFFER: u32 = 1;
 
 /// On lines of memory of its own (64 bytes each): what recording threads

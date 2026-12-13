@@ -127,6 +127,14 @@ fn rows(c: char) -> [u8; HEIGHT] {
     out
 }
 
+/// The glyph of `c` as the font draws it: `HEIGHT` rows of `WIDTH` pixels,
+/// true where set. The thin set, for panels drawn at a size where a pixel of
+/// the font is a pixel of the screen.
+pub(crate) fn thin(c: char) -> [[bool; WIDTH]; HEIGHT] {
+    let rows = rows(c);
+    std::array::from_fn(|y| std::array::from_fn(|x| rows[y] >> (WIDTH - 1 - x) & 1 != 0))
+}
+
 /// The glyph of `c` smoothed to twice its size: `2 * HEIGHT` rows of
 /// `2 * WIDTH` pixels, true where set.
 pub(crate) fn glyph(c: char) -> [[bool; 2 * WIDTH]; 2 * HEIGHT] {

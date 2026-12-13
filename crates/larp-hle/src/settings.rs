@@ -307,14 +307,51 @@ fn ours(target: Target, value: Option<f64>) {
         }),
         Target::AntiLag2 => larp_gpu::antilag::set(value == Some(1.0)),
         Target::FrameGeneration => {
-            larp_gpu::dlssfg::ask(value.unwrap_or(0.0) as u32);
+            // With XeSS chosen as the generator, the count belongs to Intel's presenter (it makes
+            // its own swap chain and paces its own pictures); everything else goes to `dlssfg`.
+            let count = value.unwrap_or(0.0) as u32;
+            if larp_gpu::xefg::asked_for() {
+                // `count` is the pictures generated to each of the title's (1 = 2x); Intel's
+                // presenter takes the multiplier itself (2 = 2x).
+                larp_gpu::xefg::ask(count + 1);
+            } else {
+                larp_gpu::dlssfg::ask(count);
+            }
         }
         Target::Upscaler => larp_gpu::dlss::ask_upscaler(value.map(|v| v as u32)),
         Target::UpscalerScale => larp_gpu::dlss::ask_scale(value.unwrap_or(0.5)),
         Target::Sharpening => larp_gpu::sharpen::ask(value.unwrap_or(0.0)),
         Target::Exposure => larp_gpu::planes::ask_exposure(value.unwrap_or(0.0)),
         Target::Borderless => larp_gpu::ask_borderless(value.map(|v| v >= 0.5)),
-        Target::FrameGenerator => larp_gpu::dlssfg::ask_generator(value.map(|v| v as u32)),
+        Target::FrameGenerator => {
+            // Which generator generates decides whose swap chain presents, and that chain is made once per
+            // run: Intel's in place of ours, or ours. A change after it exists cannot take effect — applied
+            // anyway it tore the running generator down (frame generation went off for seconds and came
+            // back with the other one). The choice is written and counts at the next launch.
+            if larp_gpu::xefg::chain_made() {
+                tracing::info!(
+                    "frame generator: changed to {:?}; it counts at the next start, this run keeps the one its swap chain was made for",
+                    value
+                );
+            } else {
+                match value.map(|v| v as u32) {
+                    // Intel's XeSS: its own presenter and its own swap chain. The count is left as asked for
+                    // the layer's own generators on purpose: while XeSS presents, `dlssfg` stands down by
+                    // itself (`crate::xefg::presents()`), but its bookkeeping — the copies of the frame's
+                    // depth and motion vectors, `take_for_xefg` — is what XeSS generates from. Zeroing it
+                    // here left XeSS with "151 without inputs" and no generated picture at all.
+                    // Its multiplier follows the count asked on the frame generation row: off stays off.
+                    Some(3) => {
+                        let count = larp_gpu::dlssfg::asked_count();
+                        larp_gpu::xefg::ask(if count > 0 { count + 1 } else { 0 });
+                    }
+                    other => {
+                        larp_gpu::xefg::ask_off();
+                        larp_gpu::dlssfg::ask_generator(other);
+                    }
+                }
+            }
+        },
         Target::TextureDetail => larp_gpu::cardmem::ask_texture_drop(value.unwrap_or(0.0) as u32),
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
         Target::DarnerMouse => crate::modules::gameinput::mnk::set_enabled(value == Some(1.0)),
@@ -378,10 +415,32 @@ fn ours_status(target: Target) -> String {
 }
 
 /// Writes the file's text, through a new file put in its place.
+///
+/// The staging name carries this process's id and is made with `create_new`:
+/// a second instance (or anything else that got there first) can neither be
+/// truncated nor have its file renamed over the settings. The earlier fixed
+/// name (`settings.ini.new`) was a link to follow and a file to overwrite.
 fn save(path: &Path, text: &str) -> std::io::Result<()> {
-    let new = path.with_extension("ini.new");
-    std::fs::write(&new, text)?;
-    std::fs::rename(&new, path)
+    use std::io::Write as _;
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}.new", std::process::id()));
+    let new = path.with_file_name(name);
+    let mut file = std::fs::File::options().write(true).create_new(true).open(&new)?;
+    let written = file
+        .write_all(text.as_bytes())
+        .and_then(|()| file.sync_all());
+    drop(file);
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&new);
+        return Err(e);
+    }
+    match std::fs::rename(&new, path) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            let _ = std::fs::remove_file(&new);
+            Err(e)
+        }
+    }
 }
 
 /// Reads the settings file at `path`, writing it with its defaults first
@@ -921,6 +980,15 @@ mod tests {
         assert_eq!(effective_block_value("taa", None, true, true), None);
         // Other settings are unaffected.
         assert_eq!(effective_block_value("sharpen", None, true, false), None);
+    }
+
+    #[test]
+    fn reflex_is_off_by_default_and_still_selectable() {
+        let s = SETTINGS.iter().find(|s| s.key == "reflex").expect("the reflex option");
+        assert_eq!(s.target.layer_default(), Some("off"));
+        assert_eq!(parse(s, "off"), Some(Some(0)));
+        assert_eq!(parse(s, "on"), Some(Some(1)));
+        assert_eq!(parse(s, "boost"), Some(Some(2)));
     }
 
     #[test]

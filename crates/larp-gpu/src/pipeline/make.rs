@@ -349,8 +349,10 @@ static KEPT_DRAWN: AtomicU64 = AtomicU64::new(0);
 /// (bounded to prevent RAM bloat across thousands of unused PSOs).
 const USED_RESIDENT_CAP: u64 = 5120;
 /// Raised resident PSO cap for cards with `>= 12 GiB` reported local VRAM
-/// budget so long sessions avoid late pipeline churn/drops.
-const USED_RESIDENT_CAP_HIGH_VRAM: u64 = 8192;
+/// budget so long sessions avoid late pipeline churn/drops. 20 000 is this
+/// fork's tested value: the AMD runs this build's frame pacing was measured
+/// with kept the whole warm set, and a 20-24 GB card can hold it.
+const USED_RESIDENT_CAP_HIGH_VRAM: u64 = 20_000;
 const HIGH_VRAM_BUDGET_BYTES: u64 = 12 << 30;
 /// Minimum available physical RAM (2 GiB) required before keeping extra
 /// previously-used graphics PSOs resident during warmup.
@@ -631,6 +633,14 @@ static DONE: (Mutex<()>, Condvar) = (Mutex::new(()), Condvar::new());
 /// Waiting allowed per title frame, over all threads.
 const WAIT_BUDGET: Duration = Duration::from_millis(500);
 
+/// What a draw or dispatch in play waits for a graphics pipeline that is
+/// being made when `LARP_PIPELINE_WAIT_MS` is unset: past it the draw is
+/// dropped for this frame ([`ready`] returns `None`, the draw is counted as
+/// dropped by `crate::draw`) and drawn once the pipeline is made. Only for
+/// pipelines a drop cannot cost for good ([`Pending::lasting`], the cull and
+/// screen-pass pipelines and the loading phase are waited for however long).
+const DEFAULT_WAIT_BUDGET_MS: u64 = 4;
+
 /// Pipelines queued and not made yet.
 static WAITING: AtomicU64 = AtomicU64::new(0);
 
@@ -681,6 +691,12 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
         if !p.lasting()
             && !cull
             && !screen_pass
+            // The loading phase's draws are the title's first batch, made
+            // once and carried from frame to frame: a drop there is the one
+            // that stays in the picture (hair, the sky's and the lights'
+            // caches, [`waits_for_all`]). The budget is for draws in play,
+            // which are drawn again next frame.
+            && !holding_input()
             && let Some(budget) = pipeline_wait_budget()
         {
             wait_budgeted(p, frame, budget);
@@ -737,17 +753,29 @@ fn parse_wait_budget(raw: Option<&str>) -> Option<Duration> {
     (ms > 0).then(|| Duration::from_millis(ms))
 }
 
-/// Opt-in per-frame wait budget (`LARP_PIPELINE_WAIT_MS=<ms>`) for
-/// non-lasting graphics pipelines. Unset or 0 keeps the default wait path.
+/// Per-frame wait budget for non-lasting graphics pipelines in play:
+/// `LARP_PIPELINE_WAIT_MS=<ms>` if set, else [`DEFAULT_WAIT_BUDGET_MS`];
+/// `0` (or a value that is not a number) keeps the unbounded wait
+/// ([`waits_for_all`], [`wait`]).
 fn pipeline_wait_budget() -> Option<Duration> {
     static BUDGET: OnceLock<Option<Duration>> = OnceLock::new();
     *BUDGET.get_or_init(|| {
-        let budget = parse_wait_budget(std::env::var("LARP_PIPELINE_WAIT_MS").ok().as_deref());
-        if let Some(d) = budget {
-            tracing::info!(
+        let set = std::env::var("LARP_PIPELINE_WAIT_MS").ok();
+        let budget = match set.as_deref() {
+            None => Some(Duration::from_millis(DEFAULT_WAIT_BUDGET_MS)),
+            given => parse_wait_budget(given),
+        };
+        match budget {
+            Some(d) => tracing::info!(
                 budget_ms = d.as_millis() as u64,
-                "pipelines: graphics pipelines use opt-in per-frame wait budget (LARP_PIPELINE_WAIT_MS)"
-            );
+                from_the_environment = set.is_some(),
+                "pipelines: a draw in play waits this long for a graphics pipeline being made, then draws once \
+                 it is made (LARP_PIPELINE_WAIT_MS; 0 waits however long)"
+            ),
+            None => tracing::info!(
+                "pipelines: a draw in play waits for its graphics pipeline however long it takes \
+                 (LARP_PIPELINE_WAIT_MS=0)"
+            ),
         }
         budget
     })
