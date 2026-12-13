@@ -5,8 +5,28 @@ line by line, ~4,900 hunks). **Nothing here is measured on a NVIDIA card** — t
 built on has an RX 7900 XT only. The NVIDIA paths are compiled and unit-tested, not run.
 
 `larp.exe` — 14,863,872 bytes
-sha256 `7c211b638e1aeaff8bce6d7414cb361a24b018a7e69d5ff5d6dacdb215cbdb6f`
+sha256 `3df3c56d1d688b9d62c101dc4a97a4bcc5cf4764c4f2863bc479b692cf3bded8`
 built 2026-12-13, Rust 1.98.1, `x86_64-pc-windows-msvc`, `--release`
+
+## Package
+
+`larp-zer0-universal-0.1.zip` unpacks to one folder and holds everything a run needs:
+
+```
+larp-zer0-universal-0.1/
+  bin/larp.exe                  the layer (this build)
+  bin/larp-launcher.exe         the GUI launcher
+  bin/shader-replace/           replacement shaders produced by this build (158 files)
+  bin/D3D12, bin/dlss, bin/fsr, bin/xess   runtime redistributables
+  config/options.ini            the title's options file, pre-tuned starting point
+  mods/                         empty mod folder (loader rules in mods/README.md)
+  docs/frame-pacing.md          measurements, what helps, NVIDIA gaps
+  tools/pacing-report.py        reads LARP_FRAME_LOG output
+  INSTALL.md, README.md, CHANGELOG.md, LICENSE
+  BUILD.txt, SHA256SUMS.txt     what this is, and the hash of every file
+```
+
+No game files, no saves, no `settings.ini` (it is written on the first start), no cache, no logs.
 
 ## Fixed (ported from VODKA)
 
