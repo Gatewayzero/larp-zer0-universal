@@ -29,7 +29,7 @@ of refreshes the earlier image stood on screen.
 ## 2. Measured facts of this machine
 
 Everything below was taken with `target/release/pacing-probe.exe` or from the
-frame log of a real run (raw data in `%LOCALAPPDATA%\hermes\cache\scratch\pacing\`).
+frame log of a real run (kept on the development machine, not part of this repository).
 
 | Quantity | Measured value |
 |---|---|

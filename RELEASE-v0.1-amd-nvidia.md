@@ -1,16 +1,16 @@
-# AMD/NVIDIA test build V0.1.2 — `larp.exe`
+# AMD/NVIDIA test build V0.1.3 — `larp.exe`
 
 First test build after the VODKA 0.7.0 / 0.6.3 comparison (20 subagents, ~500 files compared
 line by line, ~4,900 hunks). **Nothing here is measured on a NVIDIA card** — the machine this was
 built on has an RX 7900 XT only. The NVIDIA paths are compiled and unit-tested, not run.
 
-`larp.exe` — 14,863,872 bytes (V0.1.1)
-sha256 `4c9564a64b012a9e063705eb26ce98691b4124a7325eed3eeb2f814c8025ef0a`
+`larp.exe` — 14,861,824 bytes (V0.1.1)
+sha256 `1eea7ae87a3f78c59acfb14d4321142c700274c5483ecb5f9455f7909fbd1f51`
 built 2026-12-13, Rust 1.98.1, `x86_64-pc-windows-msvc`, `--release`
 
 ## Package
 
-`larp-zer0-universal-0.1.2.zip` unpacks to one folder and holds everything a run needs:
+`larp-zer0-universal-0.1.3.zip` unpacks to one folder and holds everything a run needs:
 
 ```
 larp-zer0-universal-0.1/
@@ -34,10 +34,31 @@ larp-zer0-universal-0.1/
 No game files, no saves, no `settings.ini` (it is written on the first start), no cache, no logs.
 
 
-**Package** `larp-zer0-universal-0.1.2.zip` — 180.132.640 bytes,
-sha256 `4fbecd5253fda1708835156c1145e7c8b31fc5d6024dd9b20c2439d774cbc412`.
+**Package** `larp-zer0-universal-0.1.3.zip` — 180.131.454 bytes,
+sha256 `046b0160962a174629af92f4603b355b89b72bb6d30e20f9dfcdd0bb63724616`.
 
 
+
+
+## What V0.1.3 fixes (packaging hygiene)
+
+* **The binaries no longer carry the builder's paths.** `rustc` bakes every panic location into
+  the binary, so the released `larp.exe` / `larp-launcher.exe` contained 189 and 219 strings of
+  the form `C:\Users\<builder>\...` — the user name and the layout of the machine it was built
+  on. The release build now uses `--remap-path-prefix`, and the packaged binaries contain none
+  of that: `packaging\build-release.cmd` sets the flags, `tools\leakcheck.py` fails a release
+  that ships them anyway.
+* `crates/larp-core/src/policy.rs` no longer reads `env!("CARGO_MANIFEST_DIR")` at compile time
+  (that was the one path `--remap-path-prefix` cannot reach). The rule it enforced - never write
+  game-derived data into a source tree - is unchanged: the `.larp-root` marker walk finds the
+  build tree and every clone or copy of it.
+* `docs/frame-pacing.md` mentioned a local scratch directory; it now says where the data came
+  from without naming a path on the builder's machine.
+* Whole package checked: `python tools\leakcheck.py <package>` reports
+  `189 files scanned, 0 with findings`. The only hits in a package are inside NVIDIA/AMD
+  redistributables (`nvngx_dlss.dll` has a build path of NVIDIA's own machine), which ship
+  unmodified and are skipped by name.
+* Binaries otherwise unchanged from V0.1.1/V0.1.2 (the XeSS frame generation fix is in).
 
 ## What V0.1.2 adds
 
