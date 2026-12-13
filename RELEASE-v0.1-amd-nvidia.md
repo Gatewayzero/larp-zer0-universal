@@ -4,7 +4,7 @@ First test build after the VODKA 0.7.0 / 0.6.3 comparison (20 subagents, ~500 fi
 line by line, ~4,900 hunks). **Nothing here is measured on a NVIDIA card** — the machine this was
 built on has an RX 7900 XT only. The NVIDIA paths are compiled and unit-tested, not run.
 
-`larp.exe` — 14,861,824 bytes (V0.1.1)
+`larp.exe` — 14,861,824 bytes
 sha256 `1eea7ae87a3f78c59acfb14d4321142c700274c5483ecb5f9455f7909fbd1f51`
 built 2026-12-13, Rust 1.98.1, `x86_64-pc-windows-msvc`, `--release`
 
