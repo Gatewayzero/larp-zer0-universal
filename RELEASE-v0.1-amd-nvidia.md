@@ -28,6 +28,10 @@ larp-zer0-universal-0.1/
 
 No game files, no saves, no `settings.ini` (it is written on the first start), no cache, no logs.
 
+
+**Package** `larp-zer0-universal-0.1.zip` — 178.588.440 bytes,
+sha256 `0da48c97dc9cb50eaae49d3cd2a57fbd8c7ce75fcea02851f11f3b3fbb0a8d1c`.
+
 ## Fixed (ported from VODKA)
 
 - Memory target held `budget/16` + 256 MiB back instead of `budget/32` + 160 MiB — about 640 MB of
