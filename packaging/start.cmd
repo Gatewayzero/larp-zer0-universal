@@ -70,6 +70,18 @@ if defined MEASURE (
     if not defined LARP_FRAME_LOG set "LARP_FRAME_LOG=%PKG%\logs\frames.csv"
 )
 
+rem --- config\user.env: layer switches, read last so they win over the lines above --------
+rem One NAME=value per line, comment lines start with ; or #. Any switch the layer reads can
+rem stand here (LARP_PIPELINE_HOLD=drawn, LARP_STORAGE..., the upscaler's path variables).
+rem Save the file as UTF-8 or ANSI: cmd cannot read a UTF-16 file.
+set "USERENV="
+if exist "%PKG%\config\user.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in (`findstr /v /r /c:"^;" /c:"^#" /c:"^[ 	]*$" "%PKG%\config\user.env"`) do (
+        set "USERENV=1"
+        set "%%~A=%%~B"
+    )
+)
+
 if defined PRINTENV (
     echo larp-zer0-universal - resolved paths
     echo   package        %PKG%
@@ -82,6 +94,8 @@ if defined PRINTENV (
     echo   FSR            !LARP_FSR_PATH!
     echo   XeSS           !LARP_XESS_PATH!
     echo   frame log      !LARP_FRAME_LOG!
+    echo   user.env       !USERENV!  config\user.env read last, wins
+    echo   pipeline hold  !LARP_PIPELINE_HOLD!
     exit /b 0
 )
 

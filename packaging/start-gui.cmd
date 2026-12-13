@@ -16,6 +16,13 @@ if not defined LARP_DATA_DIR set "LARP_DATA_DIR=%PKG%\data"
 if not defined LARP_DLSS_PATH if exist "%PKG%\bin\dlss\nvngx_dlss.dll" set "LARP_DLSS_PATH=%PKG%\bin\dlss"
 if not defined LARP_FSR_PATH if exist "%PKG%\bin\fsr" set "LARP_FSR_PATH=%PKG%\bin\fsr"
 if not defined LARP_XESS_PATH if exist "%PKG%\bin\xess\libxess_fg.dll" set "LARP_XESS_PATH=%PKG%\bin\xess"
+
+rem config\user.env: the layer switches, as start.cmd reads them (one NAME=value a line,
+rem comments start with ; or #, UTF-8 or ANSI). The launcher's own settings win over these.
+if exist "%PKG%\config\user.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in (`findstr /v /r /c:"^;" /c:"^#" /c:"^[ 	]*$" "%PKG%\config\user.env"`) do set "%%~A=%%~B"
+)
+
 "%PKG%\bin\larp-launcher.exe"
 set "RC=%ERRORLEVEL%"
 if not defined NO_PAUSE if not "%RC%"=="0" pause
