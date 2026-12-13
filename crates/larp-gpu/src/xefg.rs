@@ -530,7 +530,10 @@ pub(crate) fn tag(list: &ID3D12GraphicsCommandList, hudless: &ID3D12Resource, hu
         return;
     }
     r.tagged = true;
-    set_enabled(api, r, true);
+    // Generating only while it is asked for: with Intel presenting, the frame generation row
+    // of the settings menu reached this point and changed nothing before — `set_enabled` was
+    // always `true` once the inputs were tagged, so "off" left Intel generating.
+    set_enabled(api, r, on());
 }
 
 /// XeLL's wait before the frame of `r.id`, once per id: the first XeLL call with a new id while latency reduction is on.

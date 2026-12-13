@@ -61,6 +61,9 @@ if not defined LARP_DATA_DIR set "LARP_DATA_DIR=%PKG%\data"
 if not defined LARP_SHADER_REPLACE if exist "%PKG%\bin\shader-replace" set "LARP_SHADER_REPLACE=%PKG%\bin\shader-replace"
 if not defined LARP_DLSS_PATH if exist "%PKG%\bin\dlss\nvngx_dlss.dll" set "LARP_DLSS_PATH=%PKG%\bin\dlss"
 if not defined LARP_FSR_PATH if exist "%PKG%\bin\fsr" set "LARP_FSR_PATH=%PKG%\bin\fsr"
+rem XeSS frame generation needs its DLLs; without this path the layer logs
+rem "LARP_XESS_PATH unset" and falls back to FSR frame generation.
+if not defined LARP_XESS_PATH if exist "%PKG%\bin\xess\libxess_fg.dll" set "LARP_XESS_PATH=%PKG%\bin\xess"
 if not defined LARP_SDL_PATH if exist "%PKG%\bin\dlss\SDL3.dll" set "LARP_SDL_PATH=%PKG%\bin\dlss"
 if defined MEASURE (
     if not exist "%PKG%\logs" mkdir "%PKG%\logs" >nul 2>&1
@@ -77,6 +80,7 @@ if defined PRINTENV (
     echo   shader replace !LARP_SHADER_REPLACE!
     echo   DLSS           !LARP_DLSS_PATH!
     echo   FSR            !LARP_FSR_PATH!
+    echo   XeSS           !LARP_XESS_PATH!
     echo   frame log      !LARP_FRAME_LOG!
     exit /b 0
 )

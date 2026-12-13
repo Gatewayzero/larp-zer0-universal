@@ -38,3 +38,18 @@ and [`INSTALL.md`](INSTALL.md) for the details, backups and troubleshooting.
   (`msvcp140.dll`, `vcruntime140*.dll`) ships in `bin\`, so a missing
   redistributable is not the cause; unpack the ZIP with *Extract all*.
 * **Paths in use:** `start.cmd -PrintEnv` (and `bin\larp.exe config`).
+
+## Upscaler and frame generation: what this build offers
+
+* **Upscaler** (`upscaler` in `settings.ini`, F10 -> Picture): `off`, `dlss`, `fsr`, `dittosr`.
+  **There is no XeSS upscaler in this build** - a line `upscaler = xess` is refused as an
+  unknown value and logged as such.
+* **Frame generation** (`frame_generation`): `off`, `2x`, `3x`, `4x` - takes effect at once,
+  also while Intel's presenter runs (fixed in this package: it stayed on before).
+* **Frame generator** (`frame_generator`): `dlss`, `fsr`, `xess`. XeSS appears only here, and it
+  presents through its own swap chain, so its choice counts **at the next start**. It needs
+  `bin\xess` - `start.cmd` sets `LARP_XESS_PATH` for it now.
+* Environment wins over `settings.ini` for all three: `LARP_UPSCALER`,
+  `LARP_FRAME_GENERATION`, `LARP_FRAME_GENERATOR` (the old `start.ps1` of the
+  larp-Zer0-AMD package set these - if that script is still in the folder and is used, the
+  menu changes have no effect).
