@@ -48,12 +48,20 @@ The pacing path is DXGI only — `FLIP_DISCARD`, 2 buffers, `Present(0, ALLOW_TE
 `LARP_FG_PACE_MADE` for frame generation timing. It has no vendor branch, so it applies to NVIDIA
 as written. A Reflex path (equivalently to Anti-Lag 2) is **not** implemented.
 
+## Install and saves
+
+Step-by-step installation, the three directories (`LARP_GAME_DIR` / `LARP_CACHE_DIR` /
+`LARP_DATA_DIR`) and how to back up and move your saves between builds: see
+[`INSTALL.md`](https://github.com/Gatewayzero/larp-zer0-universal/blob/main/INSTALL.md).
+Saves live in `%LOCALAPPDATA%\larp\data\<title_id>\saves\`; `data\` is your progress,
+only `cache\` is safe to delete.
+
 ## Verified
 
 - `cargo check --workspace` → exit 0
 - `cargo build --release -p larp` → exit 0
 - `cargo test --workspace` → 376 passed, 0 failed, exit 0
-- Rebased on the upstream `llama-spec/larp-amd-enhanced` `main` (`3a0daf2`)
+- Rebased on the upstream repository's `main` (`3a0daf2`)
 
 ## Not in this build
 

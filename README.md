@@ -123,6 +123,14 @@ Xbox Series X|S Binary (.exe + title DLLs)
 
 ## 5. How to Start (Quick Start Guide)
 
+> **Full guide: [INSTALL.md](INSTALL.md)** — folder layout, the three directories
+> (`LARP_GAME_DIR` / `LARP_CACHE_DIR` / `LARP_DATA_DIR`), first start, **how to back
+> up and move your saves between builds**, updating, NVIDIA notes, troubleshooting.
+>
+> Short version: saves live in `%LOCALAPPDATA%\larp\data\<title_id>\saves\`. Copy that
+> folder — or point `LARP_DATA_DIR` at the old build's `data` folder — to take them to
+> another build. Only `cache\` is safe to delete; `data\` is your progress.
+
 ### Option A: GUI Launcher (Recommended for All Users)
 
 `larp-launcher.exe` gives you a clean Xbox-themed desktop dashboard with every F10 graphics option, every engine performance switch, plain-English explanations, and one-click presets — no PowerShell commands required.
