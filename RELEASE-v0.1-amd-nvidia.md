@@ -14,7 +14,12 @@ built 2026-12-13, Rust 1.98.1, `x86_64-pc-windows-msvc`, `--release`
 
 ```
 larp-zer0-universal-0.1/
+  configure.cmd                 set the title path once (writes game-exe.txt)
+  start.cmd                     start the game; -Check dry run, -Measure frame log, -PrintEnv paths
+  start-gui.cmd                 the GUI launcher
+  SETUP.md                      these three steps, short form
   bin/larp.exe                  the layer (this build)
+  bin/msvcp140.dll, bin/vcruntime140*.dll   VC++ runtime the binaries import
   bin/larp-launcher.exe         the GUI launcher
   bin/shader-replace/           replacement shaders produced by this build (158 files)
   bin/D3D12, bin/dlss, bin/fsr, bin/xess   runtime redistributables
@@ -29,8 +34,8 @@ larp-zer0-universal-0.1/
 No game files, no saves, no `settings.ini` (it is written on the first start), no cache, no logs.
 
 
-**Package** `larp-zer0-universal-0.1.zip` — 178.589.838 bytes,
-sha256 `074fb9532860af4a19a8f033c25c1f8f88813be220f0b1cf1d07a7c39c11ac65`.
+**Package** `larp-zer0-universal-0.1.zip` — 178.919.371 bytes,
+sha256 `55adfcf5df6ba9ce8bdf856fd271d87bc1a7ebaeec1993097d6f861c9c5f0a46`.
 
 ## Fixed (ported from VODKA)
 
