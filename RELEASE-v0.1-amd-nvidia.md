@@ -5,7 +5,7 @@ line by line, ~4,900 hunks). **Nothing here is measured on a NVIDIA card** — t
 built on has an RX 7900 XT only. The NVIDIA paths are compiled and unit-tested, not run.
 
 `larp.exe` — 14,863,872 bytes
-sha256 `09bc6b8a4ef163bd78d7bf8fb1b2a47e408ab3006931358e4f0b2f3aee16835b`
+sha256 `7c211b638e1aeaff8bce6d7414cb361a24b018a7e69d5ff5d6dacdb215cbdb6f`
 built 2026-12-13, Rust 1.98.1, `x86_64-pc-windows-msvc`, `--release`
 
 ## Fixed (ported from VODKA)
