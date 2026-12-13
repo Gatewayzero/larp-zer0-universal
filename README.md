@@ -73,8 +73,8 @@ All measurements below were captured on the **RX 9070 XT + Ryzen 9 9950X3D** tes
 | Build / Stage | Medium Scene (4.5k–7k draws) | Heavy Scene (7k–9.5k draws) | Extreme Scene (9.5k–12k+ draws) | Frame Pacing (`P99` / median Δframe) |
 |---|---:|---:|---:|---|
 | **Baseline (Stock `4.5`)** | `33–35 FPS` (`26.6 ms` GPU) | `~28–31 FPS` | `~25–28 FPS` | Baseline reference |
-| **Enhanced (`v29`)** | `53.1 FPS` avg (`54.1` peak) | `46.5 FPS` avg (`51.6` peak) | `41.4 FPS` avg (`46.0` peak) | `P99 22.9–29.1 ms`, `0` dropped PSOs |
-| **Enhanced (`v33`, current)** | **`53.5 FPS`** avg (`1.79 ms` prep) | **`50.5 FPS`** avg (`2.22 ms` prep) | **`46.7 FPS`** avg (`2.71 ms` prep; `41.1` at 10k+) | **`0/72` `prep>=4.5ms` spikes**, **`0` errors**, **`0` dropped PSOs** |
+| **`larp-zer0-universal` (`v29`)** | `53.1 FPS` avg (`54.1` peak) | `46.5 FPS` avg (`51.6` peak) | `41.4 FPS` avg (`46.0` peak) | `P99 22.9–29.1 ms`, `0` dropped PSOs |
+| **`larp-zer0-universal` (`v33`, current)** | **`53.5 FPS`** avg (`1.79 ms` prep) | **`50.5 FPS`** avg (`2.22 ms` prep) | **`46.7 FPS`** avg (`2.71 ms` prep; `41.1` at 10k+) | **`0/72` `prep>=4.5ms` spikes**, **`0` errors**, **`0` dropped PSOs** |
 
 ### Per-Pass Highlights (Measured via `LARP_CARD_TIMES=1` & `LARP_SUBMIT_PROFILE=1`)
 - **BVH Builds (`layer: ray-tracing structure builds`)**: `1.1–1.4 ms` → **`0.30–0.53 ms`**
