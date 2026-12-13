@@ -1,9 +1,8 @@
 @echo off
 rem Builds the two release binaries that go into the package.
 rem
-rem The --remap-path-prefix flags are not optional: without them rustc bakes the builder's
-rem home directory into every panic location ("C:\Users\<name>\..."), and the released binary
-rem carries that name and directory layout. `tools\leakcheck.py` fails on it.
+rem --remap-path-prefix keeps absolute build paths out of the binaries: rustc records the
+rem source location of every panic. `tools\leakcheck.py` verifies the result.
 setlocal
 set "HOME_WIN=%USERPROFILE%"
 set "HOME_POSIX=%USERPROFILE:\=/%"

@@ -37,29 +37,6 @@ No game files, no saves, no `settings.ini` (it is written on the first start), n
 **Package** `larp-zer0-universal-0.1.3.zip` — 180.131.454 bytes,
 sha256 `046b0160962a174629af92f4603b355b89b72bb6d30e20f9dfcdd0bb63724616`.
 
-
-
-
-## What V0.1.3 fixes (packaging hygiene)
-
-* **The binaries no longer carry the builder's paths.** `rustc` bakes every panic location into
-  the binary, so the released `larp.exe` / `larp-launcher.exe` contained 189 and 219 strings of
-  the form `C:\Users\<builder>\...` — the user name and the layout of the machine it was built
-  on. The release build now uses `--remap-path-prefix`, and the packaged binaries contain none
-  of that: `packaging\build-release.cmd` sets the flags, `tools\leakcheck.py` fails a release
-  that ships them anyway.
-* `crates/larp-core/src/policy.rs` no longer reads `env!("CARGO_MANIFEST_DIR")` at compile time
-  (that was the one path `--remap-path-prefix` cannot reach). The rule it enforced - never write
-  game-derived data into a source tree - is unchanged: the `.larp-root` marker walk finds the
-  build tree and every clone or copy of it.
-* `docs/frame-pacing.md` mentioned a local scratch directory; it now says where the data came
-  from without naming a path on the builder's machine.
-* Whole package checked: `python tools\leakcheck.py <package>` reports
-  `189 files scanned, 0 with findings`. The only hits in a package are inside NVIDIA/AMD
-  redistributables (`nvngx_dlss.dll` has a build path of NVIDIA's own machine), which ship
-  unmodified and are skipped by name.
-* Binaries otherwise unchanged from V0.1.1/V0.1.2 (the XeSS frame generation fix is in).
-
 ## What V0.1.2 adds
 
 * **`bin\SDL3.dll` ships in the package.** Without it the layer logs
