@@ -1,0 +1,69 @@
+# AMD/NVIDIA test build V0.1 — `larp.exe`
+
+First test build after the VODKA 0.7.0 / 0.6.3 comparison (20 subagents, ~500 files compared
+line by line, ~4,900 hunks). **Nothing here is measured on a NVIDIA card** — the machine this was
+built on has an RX 7900 XT only. The NVIDIA paths are compiled and unit-tested, not run.
+
+`larp.exe` — 14,863,872 bytes
+sha256 `09bc6b8a4ef163bd78d7bf8fb1b2a47e408ab3006931358e4f0b2f3aee16835b`
+built 2026-12-13, Rust 1.98.1, `x86_64-pc-windows-msvc`, `--release`
+
+## Fixed (ported from VODKA)
+
+- Memory target held `budget/16` + 256 MiB back instead of `budget/32` + 160 MiB — about 640 MB of
+  VRAM unused on a 20 GB card.
+- Staged buffer views' change log kept 4096 changes where the ended set keeps 262 144, so an older
+  copy change was invisible to `met_since` and a stale buffer view counted as fresh.
+- The range allocator's free-node head check (`title+0xAD_52DB`, `je` → `jbe`) was not patched at
+  all: an index at or above the first reserved head could link a list into a head's own node.
+- Save games: a provider or version folder that is a junction/symlink was followed, and older
+  versions were deleted *before* the newest manifest was validated. Now no link is followed or
+  deleted through, a readable version is established first, and a migration removes only the blobs
+  it copied.
+- `settings.ini` was written through the fixed name `settings.ini.new` with `fs::write`; now
+  `<name>.<pid>.new` with `create_new` + `sync_all`.
+- The descriptor reader's spin count and its test disagreed (32 vs 2048); one constant now.
+
+## Added
+
+- `pipeline/samplers.rs`: the title's 27 static samplers are made in a fixed order right after the
+  device and their places are part of the blob's name. On native Windows NVIDIA the driver's places
+  were otherwise whichever pipeline worker came first, so a cached blob could sample through other
+  samplers (blocky shadows, dark skin). AMD, Intel and Wine are unaffected.
+- DLSS preset K as the default (`LARP_DLSS_PRESET` still wins, `M` stays reachable).
+- `docs/frame-pacing.md`: which parts of the frame pacing are vendor neutral, what is missing on
+  NVIDIA (no Reflex equivalent to Anti-Lag 2), and the corrected `LARP_FG_PACE_MADE` statement.
+
+## Changed
+
+- The built-in mod loader loads `.dll`/`.asi` from `%LOCALAPPDATA%\larp\mods` only with
+  `LARP_MODS_LOCALAPPDATA=1`; `<larp-root>\mods` and `<exe-dir>\mods` are unchanged.
+- PSO resident cap on cards with ≥ 12 GiB VRAM: 20 000 (this fork's tested value), was 8192 in the
+  rebased upstream line.
+
+## Frame pacing (unchanged from the measured AMD build)
+
+The pacing path is DXGI only — `FLIP_DISCARD`, 2 buffers, `Present(0, ALLOW_TEARING)`,
+`GetFrameStatistics` for refreshes per frame, `LARP_EVEN_PACING` for the cadence,
+`LARP_FG_PACE_MADE` for frame generation timing. It has no vendor branch, so it applies to NVIDIA
+as written. A Reflex path (equivalently to Anti-Lag 2) is **not** implemented.
+
+## Verified
+
+- `cargo check --workspace` → exit 0
+- `cargo build --release -p larp` → exit 0
+- `cargo test --workspace` → 376 passed, 0 failed, exit 0
+- Rebased on `llama-spec/larp-amd-enhanced` `main` (`3a0daf2`)
+
+## Not in this build
+
+Warm manifest / preload tiers, `DiskIndex`, `ROOT_CACHE`, heap feed shards, the `setnames` ring,
+deferred `thin` lists, the 13 k-line optimizer (`opt.rs`), bounded card wait, dstorage priorities,
+XMA workers, libdeflate/libopus/mimalloc; descriptor retire block (`Drop for Kept`, `Shifts`
+owning its buffer, `residency::settle`, `neutral_for`, `VIEW_SLACK`); shader correctness set
+(`v_cmpx` VCC/EXEC, `plain_ints`, `coherent_views`, unfused `v_mac_f32`); Ray Reconstruction,
+Streamline/frame warp, XeSS.
+
+## Licence
+
+GPL-3.0-or-later, same as the upstream project. Contains no game files.
